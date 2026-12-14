@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>
+    if (window.location.pathname.endsWith('/kumbh_suvidha')) {
+      window.location.replace(window.location.pathname + '/' + window.location.search + window.location.hash);
+    }
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kumbh Suvidha • कुंभ सुविधा: Pilgrim Services Presentation Console</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="../shared-console/console.css?v=2.2">
+  <link href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      const base = (function () {
+        let p = window.location.pathname || '';
+        p = p.replace(/\/(desktop|mobile)\/?$/i, '');
+        if (p.endsWith('.html') || p.endsWith('.htm')) p = p.substring(0, p.lastIndexOf('/') + 1);
+        else if (!p.endsWith('/')) p = p + '/';
+        return p;
+      })();
+
+      // helpers for walkthrough steps (iframe may reload when the device switches)
+      const navLater = (nav, id) => { nav(id); setTimeout(() => nav(id), 900); };
+      const demoLater = (demo, type, ms) => setTimeout(() => demo(type), ms || 900);
+
+      const roi = {
+        pilgrim: [
+          ["66 Cr+", "Mahakumbh 2025 footfall (official)"],
+          ["15–20 Cr", "Expected at Haridwar Kumbh"],
+          ["50,000+", "Separated from family in 2025"],
+          ["₹0", "Sensors, cameras or LED boards"]
+        ],
+        "parking-staff": [
+          ["1 tap", "To update a parking lot"],
+          ["0", "Sensors or barriers needed"],
+          ["3", "Channels updated at once (app, web, WhatsApp)"],
+          ["Live", "Visible to every pilgrim instantly"]
+        ],
+        police: [
+          ["3 levels", "Low / Medium / High crowd"],
+          ["Auto", "Nearest low-crowd ghat suggested"],
+          ["0", "Cameras required"],
+          ["~50 + 7", "Haridwar stampede deaths (1986, 2010)"]
+        ],
+        helpdesk: [
+          ["Every desk", "Missing report broadcast instantly"],
+          ["8,725", "Separated on Mauni Amavasya alone (2025)"],
+          ["Masked", "Family number on QR wristband"],
+          ["Paper", "Wristband: minimal print cost"]
+        ],
+        medical: [
+          ["1 touch", "SOS from the pilgrim's phone"],
+          ["GPS", "Location sent with every SOS"],
+          ["Nearest", "Medical post / help desk alerted"],
+          ["112 / 108", "Emergency numbers one tap away"]
+        ]
+      };
+      const roiHtml = role => roi[role].map(([v, l]) => `<div class="roi-card"><div class="roi-val">${v}</div><div class="roi-label">${l}</div></div>`).join('');
+
+      window.CONSOLE_CONFIG = {
+        brand: {
+          name: "KUMBH SUVIDHA",
+          tagline: "• कुंभ सुविधा • Pilgrim Services Command Hub",
+          clientBadge: "HARIDWAR KUMBH • PROPOSAL CONCEPT",
+          themeColor: "hsl(26, 76%, 55%)",
+          themeGlow: "rgba(227, 135, 58, 0.25)",
+          themeHover: "hsl(26, 76%, 45%)",
+          themeColorDark: "hsl(26, 70%, 46%)",
+          themeGlowDark: "rgba(201, 109, 34, 0.15)",
+          themeMode: "light",
+          telemetrySourceId: "kumbh_app",
+          consoleSourceId: "kumbh_console",
+          logoSvg: `<svg width="30" height="30" viewBox="0 0 48 48"><circle cx="24" cy="24" r="23" fill="#e3873a"/><path d="M24 11c-6 0-10.5 4.5-10.5 10.2 0 7.3 10.5 15.8 10.5 15.8s10.5-8.5 10.5-15.8C34.5 15.5 30 11 24 11z" fill="#fff"/></svg>`
+        },
+        customCss: `
+          body.presentation-body.light-theme {
+            --bg-deep: #f6ead6; --bg-panel: #fffaf1; --bg-card: #fdf4e3; --bg-card-hover: #f6e3c6;
+            --text-main: #3a1d0e; --text-muted: #7d5c46; --border-color: rgba(78, 40, 20, 0.12);
+          }
+          body.presentation-body.light-theme .presentation-header { background: rgba(255, 250, 241, 0.9); }
+          body.presentation-body.dark-theme { --bg-deep: #160d07; --bg-panel: #22160e; --bg-card: #2a1c12; --bg-card-hover: #35251a; --text-main: #f6e7d2; --text-muted: #c4a68a; --border-color: rgba(255,255,255,0.08); }
+          body.presentation-body { font-family: 'Outfit', 'Hind', sans-serif; }
+          .presentation-logo h1 span { font-family: 'Hind', 'Outfit', sans-serif; }
+          .roi-val { font-size: 1.05rem !important; }
+          .floating-return-btn { display: none !important; }
+        `,
+        positioning: {
+          concept: "\"Parking, ghats, toilets, lost & found and help, straight on the pilgrim's phone. Software only: no sensors, cameras or LED boards.\"",
+          description: "Present Kumbh Suvidha as the information layer the Mela is missing: the right information at the right time. Staff, police and volunteers update status with one tap; pilgrims see it via QR web app, WhatsApp or an offline Android app; administration runs everything from one control panel."
+        },
+        roleSelector: {
+          label: "1. Select User Role",
+          description: "Switch between the pilgrim app and the field-staff apps that feed it. Each role changes the phone screen and the value metrics below.",
+          roles: [
+            { id: "pilgrim", label: "Pilgrim (श्रद्धालु)" },
+            { id: "parking-staff", label: "Parking staff (पार्किंग कर्मचारी)" },
+            { id: "police", label: "Police / volunteer (पुलिस / स्वयंसेवक)" },
+            { id: "helpdesk", label: "Help desk operator (हेल्प डेस्क)" },
+            { id: "medical", label: "Medical post (मेडिकल पोस्ट)" }
+          ],
+          onChange: (roleId, iframe) => {
+            if (iframe.contentWindow) iframe.contentWindow.postMessage({ source: "kumbh_console", action: "switch_role", payload: roleId }, "*");
+            document.getElementById("roiGridContainer").innerHTML = roiHtml(roleId);
+          }
+        },
+        roi: { label: "2. Why It Matters", defaultHtml: roiHtml("pilgrim") },
+        campaigns: { label: "3. Broadcast Alert to Pilgrims", buttonLabel: "Send Push to Phone", mappingKeywords: { triage: "notices", forms: "lost", catalog: "map" } },
+        pushAlerts: {
+          templates: [
+            { id: "crowd", label: "Emergency: crowd diversion (Har Ki Pauri → Vishnu Ghat)" },
+            { id: "parking", label: "Parking: Rodi Belwala full → use Pantdweep" },
+            { id: "snan", label: "Snan reminder: Basant Panchami tomorrow" },
+            { id: "weather", label: "Weather: Ganga water level rising" },
+            { id: "found", label: "Lost & found: family member found" }
+          ],
+          templatesData: {
+            crowd: { title: "🚨 आपातकालीन अलर्ट", desc: "हर की पैड़ी पर भीड़ ज़्यादा है। कृपया विष्णु घाट जाएँ। टैप करें: रास्ता देखें।", action: "ghat", toastTitle: "🚨 Emergency alert pushed", toastDesc: "Crowd diversion sent to all pilgrims in the Har Ki Pauri zone." },
+            parking: { title: "🅿️ पार्किंग अपडेट", desc: "रोड़ी बेलवाला फुल है। नज़दीकी खाली पार्किंग: पंतद्वीप (1.2 किमी)।", action: "parking", toastTitle: "🅿️ Parking alert pushed", toastDesc: "Drivers heading to a full lot are redirected." },
+            snan: { title: "🕉️ स्नान पर्व", desc: "कल बसंत पंचमी स्नान • ब्रह्म मुहूर्त 04:30 से। ट्रैफ़िक डायवर्जन देखें।", action: "notices", toastTitle: "🕉️ Snan reminder pushed", toastDesc: "Bathing-date reminder sent to all pilgrims." },
+            weather: { title: "🌧️ मौसम चेतावनी", desc: "गंगा जल स्तर बढ़ रहा है। घाट की सीढ़ियों से दूर रहें।", action: "notices", toastTitle: "🌧️ Weather warning pushed", toastDesc: "Water-level warning sent to riverside zones." },
+            found: { title: "✅ खोया-पाया", desc: "कमला देवी मिल गईं • हेल्प डेस्क 2, रेलवे स्टेशन पर पहुँचें।", action: "lost", toastTitle: "✅ Family notified", toastDesc: "Reunion notice delivered to the reporting family." }
+          }
+        },
+        device: { defaultType: "phone", defaultOrientation: "portrait" },
+        iframeSource: { phone: base + "app/index.html?v=1", desktop: base + "desktop.html?v=1" },
+        userGuideUrl: "../../REQUIREMENTS.md",
+        teamHubUrl: "../../REQUIREMENTS.md",
+        shortcuts: [
+          { id: "onboarding", label: "1. QR opens web app • choose language", file: "Access: QR" },
+          { id: "home", label: "2. Pilgrim home", file: "Home" },
+          { id: "whatsapp", label: "3. WhatsApp: just send 'Hi'", file: "Access: WhatsApp" },
+          { id: "parking", label: "4. Smart parking: live status", file: "Feature 1" },
+          { id: "staff-parking", label: "5. Parking staff: one-tap update", file: "Staff app" },
+          { id: "ghat", label: "6. Ghat crowd + suggestion", file: "Feature 2" },
+          { id: "staff-ghat", label: "7. Police / volunteer update", file: "Staff app" },
+          { id: "toilet", label: "8. Toilets + QR complaint", file: "Feature 3" },
+          { id: "lost", label: "9. Lost & found + wristband", file: "Feature 4" },
+          { id: "helpdesk", label: "10. Help desk screen", file: "Staff app" },
+          { id: "sos", label: "11. SOS + family meeting point", file: "Feature 5" },
+          { id: "medical", label: "12. Medical post SOS alert", file: "Staff app" },
+          { id: "map", label: "13. Everything on one map", file: "Feature 6" },
+          { id: "notices", label: "14. Notices & diversions", file: "Feature 6" },
+          { id: "admin", label: "15. Administration control panel", file: "desktop.html" }
+        ],
+        faqs: [
+          { question: "📡 Without sensors or cameras, how is the data accurate?", answer: "Status comes from the people already on duty: each parking lot's staff member, police and volunteers at each ghat. One tap updates every pilgrim's screen, and every update is time-stamped with who sent it, so the control room can see stale lots and follow up." },
+          { question: "📶 What if the network is weak during peak snan days?", answer: "The Android app keeps maps and key information saved on the phone and works offline. The QR web app is lightweight, and WhatsApp keeps working on 2G-level connectivity. Staff updates are tiny messages that retry automatically." },
+          { question: "📱 Do pilgrims need to install anything?", answer: "No. Scanning a printed QR opens the web app straight in the browser, in Hindi or English. People who avoid apps can just send 'Hi' on WhatsApp. The Android app is optional, for offline maps." },
+          { question: "🔒 How is personal data protected?", answer: "Wristbands show only a masked family number with a call button. Missing-person photos are visible only to help desks and the control room, and are deleted after the case closes. Complaints need no name or phone number." },
+          { question: "📈 Can it handle 15–20 crore visitors?", answer: "Pilgrim screens are read-heavy and served from a CDN cache. Only status changes travel to the server. The cloud backend scales out for Mauni Amavasya-type peaks and the WhatsApp bot is queue-based." },
+          { question: "🏛️ What does the administration need to provide?", answer: "Printed QR codes and wristbands, a cloud server, department staff to update status, and the Kumbh Suvidha software. No digging, no wiring and no waiting for machines, so it can launch quickly." },
+          { question: "🔗 Can it connect to police control rooms or 112?", answer: "Yes. SOS and lost-person events can be forwarded to existing control-room systems and 112 through an integration API. This is listed as an open question to confirm with the Mela authority." }
+        ],
+        insights: [
+          { title: "🧭 The real gap is information", desc: "Mahakumbh 2025 saw 50,000+ separations (8,725 on Mauni Amavasya alone), 300 km traffic jams and an NGT notice despite 1.5 lakh toilets. The common root: no right information at the right time." },
+          { title: "💸 Low cost, fast start", desc: "No sensors, cameras or LED boards. Printed QR codes, people's own phones and a cloud server: deployable in weeks, not months." }
+        ],
+        readiness: { title: "📈 Scale & Readiness", desc: "Designed for a 15–20 crore pilgrim event: offline-first app, CDN-cached web app, queue-based WhatsApp bot, and role-based staff apps for parking, ghats, help desks and medical posts." },
+        logs: {
+          title: "KUMBH SUVIDHA • FEATURE MAP",
+          phases: [
+            { phase: 1, title: "📲 Access: QR • WhatsApp • Android", desc: "QR opens a web app with no download (Hindi/English); WhatsApp 'Hi' menu; offline Android app.", test: "🧪 Try: screens 1–3." },
+            { phase: 2, title: "🅿️ Feature 1: Smart Parking", desc: "Live Empty / Filling / Full per lot, by vehicle type, with route. Staff update with one tap.", test: "🧪 Try: set Rodi Belwala to Full on screen 5, then check screen 4." },
+            { phase: 3, title: "🌊 Feature 2: Ghat Crowd", desc: "Police/volunteers set Low / Medium / High; app suggests the nearest low-crowd ghat.", test: "🧪 Try: set a ghat to High on screen 7." },
+            { phase: 4, title: "🚻 Feature 3: Toilets", desc: "Nearby toilets with facilities; QR sticker complaint goes to the contractor and dashboard.", test: "🧪 Try: scan T-042 and report 'No water' on screen 8." },
+            { phase: 5, title: "👨‍👩‍👧 Feature 4: Lost & Found", desc: "Report with photo is broadcast to every help desk; QR wristband shows a masked family number.", test: "🧪 Try: file a report (9), then mark found on the help desk (10)." },
+            { phase: 6, title: "🆘 Feature 5: SOS & Meeting Point", desc: "One-touch SOS with GPS to the nearest medical post; family meeting point shared on WhatsApp.", test: "🧪 Try: press SOS (11), then Send team (12)." },
+            { phase: 7, title: "🗺️ Feature 6: Notices & Map", desc: "Diversions, snan dates, weather, emergency alerts; water, bhandara, dharamshala, shuttle, hospital, police on one map.", test: "🧪 Try: screens 13–14, or send a push from the left panel." },
+            { phase: 8, title: "🖥️ Administration Control Panel", desc: "KPIs, live alerts, parking overrides, complaint routing, lost & found, SOS, notices, diversions and printable QR sheets.", test: "🧪 Try: screen 15, then send a notice and switch back to the phone." }
+          ]
+        },
+        walkthroughSteps: [
+          { title: "1 • Scan a QR, no download", content: "Printed QR codes at parking, ghats and help desks open the web app straight in the browser, in Hindi or English.", tab: "onboarding", bezel: "phone", orientation: "portrait", duration: 8000, phase: 1, action: (demo, nav) => navLater(nav, "onboarding") },
+          { title: "2 • Pilgrim home", content: "Emergency banner, nearest empty parking, least-crowded ghat, six services and the family meeting point, all on one screen.", tab: "home", bezel: "phone", orientation: "portrait", duration: 8000, phase: 1, action: (demo, nav) => navLater(nav, "home") },
+          { title: "3 • WhatsApp: just send 'Hi'", content: "For people who don't open apps: a numbered menu answers parking, toilets, ghats and help from the same live data.", tab: "whatsapp", bezel: "phone", orientation: "portrait", duration: 10000, phase: 1, action: (demo) => demoLater(demo, "DEMO_WA") },
+          { title: "4 • Smart parking", content: "Every lot's live status (Empty, Filling or Full) by car, bus or two-wheeler, with a route to the nearest empty lot.", tab: "parking", bezel: "phone", orientation: "portrait", duration: 8000, phase: 2, action: (demo, nav) => navLater(nav, "parking") },
+          { title: "5 • Staff: one tap", content: "The parking attendant at Rodi Belwala taps 'Full'. Every pilgrim sees it instantly. No sensors, no barriers.", tab: "staff-parking", bezel: "phone", orientation: "portrait", duration: 8000, phase: 2, action: (demo) => demoLater(demo, "DEMO_PARKING_FULL") },
+          { title: "6 • Ghat crowd", content: "Green, amber or red at every ghat. When Har Ki Pauri is crowded, the app suggests Vishnu Ghat with a route.", tab: "ghat", bezel: "phone", orientation: "portrait", duration: 8000, phase: 3, action: (demo, nav) => navLater(nav, "ghat") },
+          { title: "7 • Police / volunteer update", content: "On-duty police or volunteers set the crowd level from their phone; the suggestion goes out automatically.", tab: "staff-ghat", bezel: "phone", orientation: "portrait", duration: 8000, phase: 3, action: (demo) => demoLater(demo, "DEMO_GHAT_HIGH") },
+          { title: "8 • Toilets + QR complaint", content: "Scan the sticker on toilet T-042, tap 'No water': complaint #1289 goes to the sanitation contractor and the admin dashboard.", tab: "toilet", bezel: "phone", orientation: "portrait", duration: 10000, phase: 4, action: (demo) => demoLater(demo, "DEMO_COMPLAINT") },
+          { title: "9 • Lost & found", content: "The family files a report with a photo. It appears instantly on every help desk screen, and the family is notified when found.", tab: "lost", bezel: "phone", orientation: "portrait", duration: 9000, phase: 5, action: (demo) => demoLater(demo, "DEMO_LOST") },
+          { title: "10 • QR wristband", content: "Paper wristbands for children and the elderly: scanning shows the family's masked number with a call button.", tab: "lost", bezel: "phone", orientation: "portrait", duration: 7000, phase: 5, action: (demo) => demoLater(demo, "DEMO_BAND", 300) },
+          { title: "11 • Help desk screen", content: "Every help desk sees active searches. One tap marks a person found and notifies the family.", tab: "helpdesk", bezel: "phone", orientation: "portrait", duration: 8000, phase: 5, action: (demo, nav) => navLater(nav, "helpdesk") },
+          { title: "12 • SOS in one touch", content: "One tap sends the pilgrim's GPS location to the nearest medical post. The family meeting point is shared on WhatsApp.", tab: "sos", bezel: "phone", orientation: "portrait", duration: 8000, phase: 6, action: (demo) => demoLater(demo, "DEMO_SOS") },
+          { title: "13 • Medical post alert", content: "Medical Post 3 receives the SOS with distance, and dispatches a team with one tap.", tab: "medical", bezel: "phone", orientation: "portrait", duration: 7000, phase: 6, action: (demo, nav) => navLater(nav, "medical") },
+          { title: "14 • Everything on one map", content: "Drinking water, bhandara, dharamshala, shuttle buses, hospitals and police posts. Maps stay saved for weak networks.", tab: "map", bezel: "phone", orientation: "portrait", duration: 7000, phase: 7, action: (demo, nav) => navLater(nav, "map") },
+          { title: "15 • Notices & diversions", content: "Traffic diversions, snan dates, weather and emergency alerts, pushed by the administration.", tab: "notices", bezel: "phone", orientation: "portrait", duration: 7000, phase: 7, action: (demo, nav) => navLater(nav, "notices") },
+          { title: "16 • Administration control panel", content: "One screen for the Mela control room: parking, ghats, open complaints, lost & found and SOS, all live.", tab: "admin", bezel: "desktop", duration: 10000, phase: 8, action: (demo) => demoLater(demo, { type: "ADMIN_TAB", tab: "overview" }, 1200) },
+          { title: "17 • Send a notice to every phone", content: "Compose in Hindi and English, preview it, and push it to every pilgrim. Open or close roads in one click.", tab: "admin", bezel: "desktop", duration: 9000, phase: 8, action: (demo) => demoLater(demo, { type: "ADMIN_TAB", tab: "notices" }, 400) }
+        ],
+        screenInsightsData: {
+          onboarding: { title: "QR Access • No Download", sales: [{ icon: "📲", heading: "Zero friction", body: "Pilgrims scan a printed QR and the service opens in the browser. No install, no registration, Hindi or English." }, { icon: "🖨️", heading: "Cheap to roll out", body: "QR posters cost a few rupees each and can go up at every parking, ghat and help desk overnight." }], dev: [{ icon: "⚡", heading: "PWA", body: "Lightweight progressive web app served from a CDN; same backend as the Android app and WhatsApp bot." }, { icon: "🌐", heading: "i18n", body: "All strings in a Hindi/English dictionary; language choice remembered on the device." }] },
+          home: { title: "Pilgrim Home", sales: [{ icon: "🧭", heading: "Answers the 4 big questions", body: "Which parking is empty? Which ghat is less crowded? Where is the toilet? Where do we meet if separated?" }, { icon: "📶", heading: "Offline-ready", body: "Key info and maps stay saved for weak networks on peak days." }], dev: [{ icon: "🔄", heading: "Live state", body: "Reads cached facility status; refreshes on change events from the cloud." }] },
+          whatsapp: { title: "WhatsApp Bot", sales: [{ icon: "💬", heading: "For people who don't open apps", body: "Send 'Hi', get a numbered menu. Same live data as the app." }], dev: [{ icon: "🤖", heading: "WhatsApp Business API", body: "Stateless menu bot over the facility-status API; queue-based to absorb peak load." }] },
+          parking: { title: "Feature 1 • Smart Parking", sales: [{ icon: "🅿️", heading: "No more wandering", body: "Drivers go straight to an empty lot instead of circling, which cuts the jams seen on roads to Prayagraj in 2025." }, { icon: "🚌", heading: "By vehicle type", body: "Car, bus and two-wheeler lots shown separately, with a route." }], dev: [{ icon: "🗺️", heading: "Status model", body: "Lot → status (empty/filling/full), capacity, updated_by, updated_at. Full lots trigger a nearest-empty suggestion." }] },
+          "staff-parking": { title: "Parking Staff App", sales: [{ icon: "👆", heading: "One tap, everyone sees it", body: "The attendant presses Empty, Filling or Full. No sensors, barriers or boom gates to buy and maintain." }], dev: [{ icon: "🔐", heading: "Role-based login", body: "Staff are assigned to a lot via OTP login; every update is audited with time and user." }] },
+          ghat: { title: "Feature 2 • Ghat Crowd", sales: [{ icon: "🌊", heading: "Spread the crowd", body: "Green, amber, red at each ghat. When one is crowded, pilgrims are guided to the nearest calm ghat, which helps prevent crushes." }], dev: [{ icon: "🧮", heading: "Suggestion rule", body: "Nearest ghat with 'low' status by distance; rule configurable by the control room." }] },
+          "staff-ghat": { title: "Police / Volunteer App", sales: [{ icon: "🛡️", heading: "People already on duty", body: "Police and volunteers at the ghat update the level from their phone. No camera network needed." }], dev: [{ icon: "📡", heading: "Event push", body: "Crowd change emits an event that updates apps, WhatsApp replies and the control panel." }] },
+          toilet: { title: "Feature 3 • Toilets", sales: [{ icon: "🚻", heading: "Find + fix", body: "Nearest toilet with facilities, plus a QR sticker on every door to report 'dirty' or 'no water' in one tap." }, { icon: "📋", heading: "Accountability", body: "Each complaint is time-stamped and routed to the sanitation contractor and the dashboard." }], dev: [{ icon: "🏷️", heading: "Per-toilet QR", body: "QR encodes the toilet ID (e.g. T-042); complaint creates a ticket with routing to the assigned contractor." }] },
+          lost: { title: "Feature 4 • Lost & Found", sales: [{ icon: "👨‍👩‍👧", heading: "Faster reunions", body: "54,357 people were reunited at Mahakumbh 2025. A photo report on every help desk screen makes it faster." }, { icon: "🎗️", heading: "Paper QR wristband", body: "For children and the elderly: a scan shows the family's masked number with a call button." }], dev: [{ icon: "📣", heading: "Broadcast", body: "Report fan-out to all help-desk clients; status change notifies the family by SMS/WhatsApp." }] },
+          helpdesk: { title: "Help Desk Screen", sales: [{ icon: "🖥️", heading: "Every desk, same list", body: "Har Ki Pauri, railway station, bus stand: all see the same live missing list." }], dev: [{ icon: "✅", heading: "Close the loop", body: "Mark found → case closed, family notified, photo scheduled for deletion." }] },
+          sos: { title: "Feature 5 • SOS & Meeting Point", sales: [{ icon: "🆘", heading: "Help in one touch", body: "SOS sends the pilgrim's location to the nearest medical post or help desk." }, { icon: "📍", heading: "Plan before you get lost", body: "Families set a meeting point and share it on WhatsApp with one link." }], dev: [{ icon: "🛰️", heading: "Geo-routing", body: "GPS location matched to the nearest post; alert with distance and acknowledgement tracking." }] },
+          medical: { title: "Medical Post Alert", sales: [{ icon: "🚑", heading: "Respond faster", body: "The nearest post sees the SOS with distance and sends a team in one tap." }], dev: [{ icon: "⏱️", heading: "SLA tracking", body: "Time from SOS to dispatch logged for every alert." }] },
+          map: { title: "Feature 6 • One Map", sales: [{ icon: "🗺️", heading: "Everything in one place", body: "Drinking water, bhandara, dharamshala, shuttle bus, hospital and police chowki on one map." }], dev: [{ icon: "💾", heading: "Offline tiles", body: "Mela-area map tiles and POIs cached on the device for weak networks." }] },
+          notices: { title: "Feature 6 • Notices", sales: [{ icon: "📢", heading: "Instant to every phone", body: "Traffic diversions, snan dates, weather and emergency alerts from the administration." }], dev: [{ icon: "🔔", heading: "Multi-channel", body: "One notice fans out to app push, web banner and WhatsApp broadcast." }] },
+          admin: { title: "Administration Control Panel", sales: [{ icon: "🖥️", heading: "One screen for the control room", body: "Parking, crowded ghats, open complaints, lost & found and SOS: live, with actions." }, { icon: "📢", heading: "Act, don't just watch", body: "Send notices, open or close roads, route complaints and print QR sheets from the same panel." }], dev: [{ icon: "📊", heading: "Live aggregation", body: "KPIs computed from the same event stream the apps use; every action audited." }] }
+        },
+        telemetryHandlers: {
+          parking_status: (p, { showToast, playAlertChime }) => { showToast("🅿️ Parking status updated", `${p.lot} → ${p.status}. Every pilgrim's app, web and WhatsApp now shows it.`, "🅿️"); playAlertChime(); },
+          ghat_crowd: (p, { showToast, playAlertChime }) => { showToast("🌊 Ghat crowd updated", `${p.ghat} → ${p.crowd}${p.suggestion ? ". Pilgrims are now guided to " + p.suggestion + "." : "."}`, "🌊"); playAlertChime(); },
+          complaint_filed: (p, { showToast, playAlertChime }) => { showToast("🚻 Toilet complaint #" + p.no, `${p.toilet} • ${p.issue}. Sent to the sanitation contractor and admin dashboard.`, "🚻"); playAlertChime(); },
+          complaint_assigned: (p, { showToast }) => showToast("🧹 Complaint routed", `#${p.no} assigned to the sanitation contractor.`, "🧹"),
+          lost_reported: (p, { showToast, playAlertChime }) => { showToast("👨‍👩‍👧 Missing person reported", `${p.name}, ${p.age} • last seen ${p.place}. Shown on every help desk screen.`, "📣"); playAlertChime(); },
+          lost_found: (p, { showToast, playAlertChime }) => { showToast("✅ Person found", `${p.name} found at ${p.desk}. Family notified.`, "✅"); playAlertChime(); },
+          sos_triggered: (p, { showToast, playAlertChime }) => { showToast("🆘 SOS received", `Location sent to Medical Post 3 (${p.dist} m away).`, "🆘"); playAlertChime(); },
+          sos_dispatched: (p, { showToast }) => showToast("🚑 Team dispatched", "Medical team on the way. The pilgrim's screen updates.", "🚑"),
+          notice_sent: (p, { showToast, playAlertChime }) => { showToast("📢 Notice sent: " + p.type, p.text, "📢"); playAlertChime(); },
+          diversion_updated: (p, { showToast }) => showToast("🚧 Diversion updated", `${p.road} → ${p.open ? "open" : "closed"}.`, "🚧"),
+          whatsapp_query: (p, { showToast }) => { if (p.text === "Hi") showToast("💬 WhatsApp session", "Pilgrim sent 'Hi': menu delivered.", "💬"); },
+          meeting_shared: (p, { showToast }) => showToast("📍 Meeting point shared", "Link sent to the family WhatsApp group.", "📍")
+        }
+      };
+    })();
+  </script>
+</head>
+<body class="presentation-body light-theme">
+  <script src="../shared-console/console.js?v=9.0"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# Stray browser profile created by automation tooling
+undefined/
+**/chrome-cdp/
+
+# OS / editor
+.DS_Store
+node_modules/
+.env*
