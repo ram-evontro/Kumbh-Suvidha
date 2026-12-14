@@ -21,6 +21,9 @@
   const dist = km => `<span class="num">${km}</span> ${t("km")}`;
   const ghatById = id => S().ghats.find(g => g.id === id);
   const lotById = id => S().parking.find(p => p.id === id);
+  // status option card used on staff screens (one-tap updates)
+  const optBtn = (act, val, tone, icon, label, sub, on) => `<button class="opt-btn ${tone} ${on ? "on" : ""}" data-act="${act}" data-arg="${val}" aria-pressed="${on}">
+      <span class="ob-ic">${I(icon, 20, 2.4)}</span><span class="ob-tx"><b>${label}</b><small>${sub}</small></span><span class="ob-radio">${on ? I("check", 14, 3.2) : ""}</span></button>`;
   const nearestEmpty = (type) => S().parking.filter(p => (type ? KS.vstat(p, type) : KS.lotStatus(p)) === "empty").sort((a, b) => a.dist - b.dist)[0];
   const backBtn = (to = "home") => `<button class="icon-btn" data-go="${to}">${I("back", 20)}</button>`;
   const langToggle = () => `<div class="lang-toggle"><button class="${KS.lang() === "hi" ? "on" : ""}" data-act="lang" data-arg="hi">हिं</button><button class="${KS.lang() === "en" ? "on" : ""}" data-act="lang" data-arg="en">EN</button></div>`;
@@ -429,9 +432,11 @@
         <div class="small muted">${tx("आख़िरी अपडेट", "Last update")} <span class="num">${p.at}</span></div>
       </div>
       <div style="font-weight:700;font-size:15px;margin-top:16px">${tx("2. एक बटन दबाएँ: स्टेटस सबको दिख जाता है", "2. Tap one button: everyone sees the status")}</div>
-      <div class="big-btns">
-        ${[["empty", "g"], ["filling", "a"], ["full", "r"]].map(([s, c]) => `<button class="big-btn ${c} ${cur === s ? "cur" : "dim"}" data-act="setPark" data-arg="${s}">${cur === s ? I("check", 24, 3) : ""}${t(s)}</button>`).join("")}
-        <button class="big-btn k sm ${cur === "nopark" ? "cur" : "dim"}" data-act="setPark" data-arg="nopark">${cur === "nopark" ? I("check", 20, 3) : I("x", 20, 3)}${ui.staffVt === "all" ? tx("पूरी पार्किंग बंद", "Close whole lot") : tx(`${t(ui.staffVt)}: पार्किंग नहीं`, `No ${t(ui.staffVt).toLowerCase()} parking`)}</button>
+      <div class="ob-grid two">
+        ${optBtn("setPark", "empty", "g", "check", t("empty"), tx("जगह उपलब्ध है", "Space available"), cur === "empty")}
+        ${optBtn("setPark", "filling", "a", "clock", t("filling"), tx("जल्दी भर रही है", "Filling up fast"), cur === "filling")}
+        ${optBtn("setPark", "full", "r", "alert", t("full"), tx("वाहन दूसरी जगह भेजें", "Send vehicles elsewhere"), cur === "full")}
+        ${optBtn("setPark", "nopark", "k", "x", ui.staffVt === "all" ? tx("पार्किंग बंद", "Lot closed") : t("nopark"), ui.staffVt === "all" ? tx("कोई वाहन नहीं", "No vehicles allowed") : tx(`${t(ui.staffVt)} यहाँ नहीं`, `No ${t(ui.staffVt).toLowerCase()}s here`), cur === "nopark")}
       </div>
       <div class="banner green mt12">${I("check", 18)}<div><span>${tx("कोई सेंसर नहीं, कोई बैरियर नहीं", "No sensors, no barriers")}</span></div></div>
       ${ui.staffLog.length ? `<div class="sec">${tx("मेरे अपडेट", "My updates")}</div><div class="card">${ui.staffLog.slice(0, 5).map(l => `<div class="log-li"><span class="num muted">${l.time}</span><div class="grow">${l.text}</div></div>`).join("")}</div>` : ""}`;
@@ -450,8 +455,11 @@
         <div class="val" style="color:${statusColor(g.crowd)}">${t(g.crowd)}</div>
         <div class="small muted">${tx("आख़िरी अपडेट", "Last update")} <span class="num">${g.at}</span></div>
       </div>
-      <div class="big-btns">
-        ${[["low", "g"], ["medium", "a"], ["high", "r"]].map(([s, c]) => `<button class="big-btn ${c} ${g.crowd === s ? "cur" : "dim"}" data-act="setGhat" data-arg="${s}">${g.crowd === s ? I("check", 24, 3) : ""}${t(s)}</button>`).join("")}
+      <div style="font-weight:700;font-size:15px;margin-top:16px">${tx("भीड़ कितनी है? एक बटन दबाएँ", "How crowded is it? Tap one")}</div>
+      <div class="ob-grid">
+        ${optBtn("setGhat", "low", "g", "users", t("low"), tx("आराम से स्नान हो सकता है", "Easy to bathe"), g.crowd === "low")}
+        ${optBtn("setGhat", "medium", "a", "users", t("medium"), tx("भीड़ है, आगे बढ़ते रहें", "Busy, keep people moving"), g.crowd === "medium")}
+        ${optBtn("setGhat", "high", "r", "alert", t("high"), tx("श्रद्धालुओं को दूसरे घाट भेजें", "Divert pilgrims to another ghat"), g.crowd === "high")}
       </div>
       ${sug ? `<div class="banner green mt12">${I("nav", 18)}<div><b>${tx("श्रद्धालुओं को अपने-आप सुझाव", "Pilgrims get an automatic suggestion")}</b><span>${L(g)} ${tx("की जगह", "instead go to")} ${L(sug)} ${tx("जाएँ", "")}</span></div></div>` : ""}
       <div class="banner blue mt12">${I("shield", 18)}<div><span>${tx("कोई कैमरा नहीं: ड्यूटी पर तैनात स्टाफ़ ही अपडेट करता है", "No cameras: on-duty staff do the updates")}</span></div></div>`;
