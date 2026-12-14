@@ -21,6 +21,65 @@
   const dist = km => `<span class="num">${km}</span> ${t("km")}`;
   const ghatById = id => S().ghats.find(g => g.id === id);
   const lotById = id => S().parking.find(p => p.id === id);
+  // ---------- Real map for route sheets (OpenStreetMap tiles + OSM routing; SVG stays as offline fallback) ----------
+  // Approximate Haridwar coordinates for the demo places.
+  const GEO = {
+    you: [29.9545, 78.1655],
+    hkp: [29.9564, 78.1708], subhash: [29.9558, 78.1700], vishnu: [29.9548, 78.1690], birla: [29.9530, 78.1676],
+    pantdweep: [29.9600, 78.1745], rodi: [29.9505, 78.1700], chamgadad: [29.9445, 78.1725], bairagi: [29.9290, 78.1520],
+    alaknanda: [29.9585, 78.1725], gaughat: [29.9540, 78.1685],
+    toilet: [29.9556, 78.1668], poi: [29.9523, 78.1668]
+  };
+  const gmapsUrl = sh => `https://www.google.com/maps/dir/?api=1&origin=${GEO.you.join(",")}&destination=${sh.to.join(",")}&travelmode=${sh.prof === "car" ? "driving" : "walking"}`;
+  let leafletP = null, routeMapObj = null;
+  function loadLeaflet() {
+    if (window.L && window.L.map) return Promise.resolve(window.L);
+    if (leafletP) return leafletP;
+    leafletP = new Promise((res, rej) => {
+      const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"; document.head.appendChild(css);
+      const js = document.createElement("script"); js.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+      js.onload = () => res(window.L); js.onerror = () => { leafletP = null; rej(); };
+      document.head.appendChild(js);
+      setTimeout(() => rej(), 8000);
+    });
+    return leafletP;
+  }
+  function mountRouteMap() {
+    const sh = ui.sheet, el = document.getElementById("routeMap");
+    if (!sh || !sh.to || !el) return;
+    const src = () => document.getElementById("routeSrc");
+    loadLeaflet().then(LF => {
+      if (ui.sheet !== sh || !document.body.contains(el)) return;
+      if (routeMapObj) { try { routeMapObj.remove(); } catch (e) {} }
+      el.innerHTML = ""; el.classList.add("live");
+      const map = routeMapObj = LF.map(el, { zoomControl: false, attributionControl: true, scrollWheelZoom: false, preferCanvas: true });
+      LF.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+      map.attributionControl.setPrefix(false);
+      LF.marker(GEO.you, { icon: LF.divIcon({ className: "", html: `<div class="rm-you"></div>`, iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(map).bindTooltip(tx("आप", "You"), { permanent: true, direction: "right", offset: [8, 0], className: "rm-tip" });
+      LF.marker(sh.to, { icon: LF.divIcon({ className: "", html: `<div class="rm-dest">${I("pin", 16, 2.4)}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(map);
+      map.fitBounds(LF.latLngBounds([GEO.you, sh.to]), { padding: [28, 28] });
+      const draw = pts => {
+        LF.polyline(pts, { color: "#3e6e4e", weight: 9, opacity: 0.25, lineCap: "round" }).addTo(map);
+        LF.polyline(pts, { color: "#3e6e4e", weight: 4.5, opacity: 0.95, dashArray: "1 9", lineCap: "round" }).addTo(map);
+        map.fitBounds(LF.latLngBounds(pts), { padding: [28, 28] });
+      };
+      const setInfo = () => {
+        const dEl = document.getElementById("routeDist");
+        if (dEl && sh.realM) dEl.innerHTML = `<span class="num">${fmtDist(sh.realM)}</span> • ~<span class="num">${sh.mins}</span> ${t("min")} ${sh.mode}`;
+        if (src()) src().innerHTML = `${I("map", 13)} ${sh.realM ? tx("असली रास्ता • OpenStreetMap", "Real route • OpenStreetMap") : tx("सीधी दूरी दिखाई गई", "Straight-line view")}`;
+      };
+      if (sh.geo) { draw(sh.geo); setInfo(); return; }
+      const prof = sh.prof === "car" ? "routed-car" : "routed-foot";
+      const url = `https://routing.openstreetmap.de/${prof}/route/v1/driving/${GEO.you[1]},${GEO.you[0]};${sh.to[1]},${sh.to[0]}?overview=full&geometries=geojson`;
+      fetch(url).then(r => r.json()).then(j => {
+        const rt = j.routes && j.routes[0]; if (!rt) throw 0;
+        sh.geo = rt.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+        sh.realM = rt.distance; sh.m = rt.distance; sh.mins = Math.max(1, Math.round(rt.duration / 60)); sh.d = fmtDist(rt.distance);
+        if (ui.sheet === sh && routeMapObj === map) { draw(sh.geo); setInfo(); }
+      }).catch(() => { if (routeMapObj === map) { draw([GEO.you, sh.to]); setInfo(); } });
+    }).catch(() => { if (src()) src().innerHTML = `${I("wifiOff", 13)} ${tx("ऑफ़लाइन नक़्शा", "Offline map")}`; });
+  }
+
   // status option card used on staff screens (one-tap updates)
   const optBtn = (act, val, tone, icon, label, sub, on) => `<button class="opt-btn ${tone} ${on ? "on" : ""}" data-act="${act}" data-arg="${val}" aria-pressed="${on}">
       <span class="ob-ic">${I(icon, 20, 2.4)}</span><span class="ob-tx"><b>${label}</b><small>${sub}</small></span><span class="ob-radio">${on ? I("check", 14, 3.2) : ""}</span></button>`;
@@ -510,9 +569,9 @@
       const { name, d, mins, mode, warn } = ui.sheet;
       inner = `
         <div style="font-weight:700;font-size:19px">${name}</div>
-        <div class="small muted"><span class="num">${d}</span> • ~<span class="num">${mins}</span> ${t("min")} ${mode}</div>
+        <div class="small muted" id="routeDist"><span class="num">${d}</span> • ~<span class="num">${mins}</span> ${t("min")} ${mode}</div>
         ${warn ? `<div class="banner red mt8">${I("alert", 18)}<div><span>${warn}</span></div></div>` : ""}
-        <div class="map-box mt12"><svg viewBox="0 0 340 170">
+        <div class="map-box mt12 route-map" id="routeMap"><svg viewBox="0 0 340 170">
           <rect width="340" height="170" fill="#fbf3e4"/>
           <path d="M0 40 L340 20 M0 120 L340 100 M90 0 L110 170 M230 0 L250 170" stroke="#efdcbf" stroke-width="8" fill="none"/>
           <path d="M40 140 C 90 130, 100 90, 150 85 S 240 60, 290 40" fill="none" stroke="var(--green)" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 10"/>
@@ -520,6 +579,7 @@
           <circle cx="40" cy="140" r="8" fill="var(--blue)"/><text x="52" y="152" font-size="11" font-weight="700" fill="var(--blue)">${tx("आप", "You")}</text>
           ${destPin(ui.sheet.kind, 290, 40, 13)}
         </svg></div>
+        ${ui.sheet.to ? `<div class="map-foot"><span id="routeSrc">${I("map", 13)} ${tx("असली नक़्शा लोड हो रहा है…", "Loading live map…")}</span><a href="${gmapsUrl(ui.sheet)}" target="_blank" rel="noopener">${tx("Google Maps में खोलें", "Open in Google Maps")} ↗</a></div>` : ""}
         <button class="btn btn-green mt12" data-act="startNav">${I("nav", 18)} ${tx("नेविगेशन शुरू करें", "Start navigation")}</button>
         <button class="btn btn-outline mt8" data-act="closeSheet">${tx("बंद करें", "Close")}</button>`;
     } else if (ui.sheet.type === "band") {
@@ -682,6 +742,7 @@
     render._last = ui.screen;
     const wb = document.getElementById("waBody"); if (wb) wb.scrollTop = wb.scrollHeight;
     if (push.cur) requestAnimationFrame(() => document.getElementById("pushEl")?.classList.add("show"));
+    if (ui.sheet && ui.sheet.type === "route") mountRouteMap(); else if (routeMapObj) { try { routeMapObj.remove(); } catch (e) {} routeMapObj = null; }
   }
 
   function go(id, silent) {
@@ -715,12 +776,12 @@
       const p = lotById(id);
       const pv = KS.vstat(p, ui.vtype);
       const alt = pv === "full" ? nearestEmpty(ui.vtype) : null;
-      ui.sheet = { type: "route", name: L(p), d: p.dist + " " + t("km"), mins: Math.round(p.dist * 5 + 2), mode: tx("(गाड़ी से)", "(by vehicle)"), kind: "parking", m: p.dist * 1000, warn: pv === "full" ? tx(`यह पार्किंग फुल है${alt ? ": सुझाव " + L(alt) + " (खाली)" : ""}`, `This parking is full${alt ? ": try " + L(alt) + " (empty)" : ""}`) : "" };
+      ui.sheet = { type: "route", name: L(p), d: p.dist + " " + t("km"), mins: Math.round(p.dist * 5 + 2), mode: tx("(गाड़ी से)", "(by vehicle)"), kind: "parking", m: p.dist * 1000, to: GEO[p.id] || GEO.pantdweep, prof: "car", warn: pv === "full" ? tx(`यह पार्किंग फुल है${alt ? ": सुझाव " + L(alt) + " (खाली)" : ""}`, `This parking is full${alt ? ": try " + L(alt) + " (empty)" : ""}`) : "" };
       render();
     },
-    routeGhat: id => { const g = ghatById(id); ui.sheet = { type: "route", name: L(g), d: "650 " + t("m"), mins: 9, mode: tx("(पैदल)", "(walking)"), kind: "ghat", m: 650 }; render(); },
-    routeToilet: () => { const x = S().toilets.find(y => y.id === ui.toiletSel); ui.sheet = { type: "route", name: tx("शौचालय ", "Toilet ") + x.id, d: x.dist + " " + t("m"), mins: Math.max(2, Math.round(x.dist / 80)), mode: tx("(पैदल)", "(walking)"), kind: "toilet", m: x.dist }; render(); },
-    routePoi: () => { ui.sheet = { type: "route", name: tx("नज़दीकी सुविधा", "Nearest facility"), d: "300 " + t("m"), mins: 4, mode: tx("(पैदल)", "(walking)"), kind: "poi", m: 300 }; render(); },
+    routeGhat: id => { const g = ghatById(id); ui.sheet = { type: "route", name: L(g), d: "650 " + t("m"), mins: 9, mode: tx("(पैदल)", "(walking)"), kind: "ghat", m: 650, to: GEO[g.id] || GEO.hkp, prof: "foot" }; render(); },
+    routeToilet: () => { const x = S().toilets.find(y => y.id === ui.toiletSel); ui.sheet = { type: "route", name: tx("शौचालय ", "Toilet ") + x.id, d: x.dist + " " + t("m"), mins: Math.max(2, Math.round(x.dist / 80)), mode: tx("(पैदल)", "(walking)"), kind: "toilet", to: GEO.toilet, prof: "foot", m: x.dist }; render(); },
+    routePoi: () => { ui.sheet = { type: "route", name: tx("नज़दीकी सुविधा", "Nearest facility"), d: "300 " + t("m"), mins: 4, mode: tx("(पैदल)", "(walking)"), kind: "poi", m: 300, to: GEO.poi, prof: "foot" }; render(); },
     startNav: () => { const sh = ui.sheet; ui.nav = { ...sh, step: 0, from: ui.screen, muted: false }; go("navigate", true); startNavTimer(); },
     navEnd: () => { stopNavTimer(); const back = (ui.nav && ui.nav.from) || "home"; ui.nav = null; go(back, true); },
     navMute: () => { if (!ui.nav) return; ui.nav.muted = !ui.nav.muted; render(); },
