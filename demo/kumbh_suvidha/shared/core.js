@@ -88,7 +88,7 @@
     home: ["होम", "Home"], help: ["मदद", "Help"],
     empty: ["खाली", "Empty"], filling: ["भर रही है", "Filling"], full: ["फुल", "Full"],
     low: ["कम", "Low"], medium: ["मध्यम", "Medium"], high: ["ज़्यादा", "High"],
-    car: ["कार", "Car"], bus: ["बस", "Bus"], bike: ["दोपहिया", "Two-wheeler"],
+    car: ["कार", "Car"], bus: ["बस", "Bus"], bike: ["दोपहिया", "Two-wheeler"], nopark: ["पार्किंग नहीं", "No parking"], allVeh: ["सभी वाहन", "All vehicles"],
     km: ["किमी", "km"], m: ["मी", "m"], min: ["मिनट", "min"],
     route: ["रास्ता", "Route"], showRoute: ["रास्ता दिखाएँ", "Show route"], routeTo: ["तक रास्ता", "Route to"],
     updatedBy: ["अपडेट", "Updated"], ago: ["पहले", "ago"],
@@ -142,6 +142,26 @@
     setLang(l) { state.lang = l; save(); },
     now() { return fmt(state.clock); },
     tick,
+    // ---- per-vehicle parking status: empty | filling | full | nopark (no parking for that vehicle)
+    VT: ["car", "bus", "bike"],
+    vstat(p, v) { if (p.vs && p.vs[v]) return p.vs[v]; return p.types.includes(v) ? p.status : "nopark"; },
+    lotStatus(p) {
+      const st = KS.VT.map(v => KS.vstat(p, v)).filter(x => x !== "nopark");
+      if (!st.length) return "nopark";
+      return st.includes("empty") ? "empty" : st.includes("filling") ? "filling" : "full";
+    },
+    // v = "car" | "bus" | "bike" | "all"; mutate inside KS.update
+    setVehicle(p, v, st, time) {
+      p.vs = Object.fromEntries(KS.VT.map(x => [x, KS.vstat(p, x)]));
+      if (v === "all") {
+        const open = KS.VT.filter(x => p.vs[x] !== "nopark");
+        (open.length && st !== "nopark" ? open : KS.VT).forEach(x => { p.vs[x] = st; });
+      } else p.vs[v] = st;
+      p.types = KS.VT.filter(x => p.vs[x] !== "nopark");
+      p.status = KS.lotStatus(p);
+      p.at = time;
+      p.filled = Math.round(p.cap * ({ empty: 0.35, filling: 0.75, full: 1, nopark: 0 }[p.status]));
+    },
     update(fn) { fn(state); save(); },
     subscribe(fn) { listeners.push(fn); },
     reset() { state = seed(); save(); },

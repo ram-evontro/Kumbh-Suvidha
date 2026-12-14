@@ -13,15 +13,15 @@
   const ui = {
     screen: "home", vtype: "car", toiletTab: "near", toiletSel: "T-042", cToilet: "T-042", cstep: 0, issue: "water", myTicket: null,
     lostTab: "report", photo: false, myLost: null, bandScanned: false, mySos: null, layer: "all",
-    wa: [], waTyping: false, staffLot: "rodi", staffGhat: "hkp", staffLog: [], sheet: null, toast: null
+    wa: [], waTyping: false, staffLot: "rodi", staffVt: "all", staffGhat: "hkp", staffLog: [], sheet: null, toast: null
   };
 
   // ---------- helpers ----------
-  const statusColor = s => ({ empty: "var(--green)", low: "var(--green)", filling: "var(--amber)", medium: "var(--amber)", full: "var(--red)", high: "var(--red)" }[s]);
+  const statusColor = s => ({ empty: "var(--green)", low: "var(--green)", filling: "var(--amber)", medium: "var(--amber)", full: "var(--red)", high: "var(--red)", nopark: "var(--closed)" }[s]);
   const dist = km => `<span class="num">${km}</span> ${t("km")}`;
   const ghatById = id => S().ghats.find(g => g.id === id);
   const lotById = id => S().parking.find(p => p.id === id);
-  const nearestEmpty = (type) => S().parking.filter(p => p.status === "empty" && (!type || p.types.includes(type))).sort((a, b) => a.dist - b.dist)[0];
+  const nearestEmpty = (type) => S().parking.filter(p => (type ? KS.vstat(p, type) : KS.lotStatus(p)) === "empty").sort((a, b) => a.dist - b.dist)[0];
   const backBtn = (to = "home") => `<button class="icon-btn" data-go="${to}">${I("back", 20)}</button>`;
   const langToggle = () => `<div class="lang-toggle"><button class="${KS.lang() === "hi" ? "on" : ""}" data-act="lang" data-arg="hi">हिं</button><button class="${KS.lang() === "en" ? "on" : ""}" data-act="lang" data-arg="en">EN</button></div>`;
   const topbar = (title, sub, opts = {}) => `
@@ -116,21 +116,28 @@
   }
 
   SCREENS.parking = () => {
-    const list = S().parking.filter(p => p.types.includes(ui.vtype)).sort((a, b) => a.dist - b.dist);
+    const rank = p => KS.vstat(p, ui.vtype) === "nopark" ? 1 : 0;
+    const list = S().parking.slice().sort((a, b) => rank(a) - rank(b) || a.dist - b.dist);
     const best = nearestEmpty(ui.vtype);
     const body = `
       <div class="chips">
         ${["car", "bus", "bike"].map(v => `<button class="chip ${ui.vtype === v ? "on" : ""}" data-act="vtype" data-arg="${v}">${I(v, 16)} ${t(v)}</button>`).join("")}
       </div>
-      <div class="legend"><span><i class="dot" style="background:var(--green)"></i>${t("empty")}</span><span><i class="dot" style="background:var(--amber)"></i>${t("filling")}</span><span><i class="dot" style="background:var(--red)"></i>${t("full")}</span><span style="margin-left:auto">${tx("नाम व दूरी उदाहरण के लिए", "Names & distances are examples")}</span></div>
+      <div class="legend"><span><i class="dot" style="background:var(--green)"></i>${t("empty")}</span><span><i class="dot" style="background:var(--amber)"></i>${t("filling")}</span><span><i class="dot" style="background:var(--red)"></i>${t("full")}</span><span><i class="dot" style="background:var(--closed)"></i>${t("nopark")}</span><span style="margin-left:auto">${tx("नाम व दूरी उदाहरण के लिए", "Names & distances are examples")}</span></div>
       <div class="list mt12">
         ${list.map(p => {
-          const pct = Math.round((p.filled / p.cap) * 100);
+          const vs = KS.vstat(p, ui.vtype);
+          if (vs === "nopark") return `<div class="li park-closed">
+            <div class="avatar" style="background:var(--cream-2);color:var(--closed)">${I(ui.vtype, 20)}</div>
+            <div class="grow"><div class="t">${L(p)}</div><div class="s">${tx(`${t(ui.vtype)} के लिए पार्किंग नहीं`, `No parking for ${t(ui.vtype).toLowerCase()}s`)} • <span class="num">${p.at}</span></div></div>
+            <span class="pill nopark">${t("nopark")}</span>
+          </div>`;
+          const pct = vs === p.status ? Math.round((p.filled / p.cap) * 100) : { empty: 35, filling: 75, full: 100 }[vs];
           return `<div class="li tap" data-act="parkSheet" data-arg="${p.id}">
-            <div class="avatar" style="background:${p.status === "empty" ? "var(--green-l)" : p.status === "full" ? "var(--red-l)" : "var(--amber-l)"};color:${statusColor(p.status)}">${I(ui.vtype, 20)}</div>
+            <div class="avatar" style="background:${vs === "empty" ? "var(--green-l)" : vs === "full" ? "var(--red-l)" : "var(--amber-l)"};color:${statusColor(vs)}">${I(ui.vtype, 20)}</div>
             <div class="grow"><div class="t">${L(p)}</div><div class="s">${dist(p.dist)} • ${tx("अपडेट", "updated")} <span class="num">${p.at}</span></div>
-              <div class="bar"><i style="width:${pct}%;background:${statusColor(p.status)}"></i></div></div>
-            <span class="pill ${p.status}">${t(p.status)}</span>
+              <div class="bar"><i style="width:${pct}%;background:${statusColor(vs)}"></i></div></div>
+            <span class="pill ${vs}">${t(vs)}</span>
           </div>`;
         }).join("") || `<div class="li muted">${tx("इस वाहन के लिए पार्किंग नहीं", "No parking for this vehicle")}</div>`}
       </div>
@@ -406,18 +413,25 @@
   // ---------- Staff: parking ----------
   SCREENS["staff-parking"] = () => {
     const p = lotById(ui.staffLot);
+    const cur = ui.staffVt === "all" ? KS.lotStatus(p) : KS.vstat(p, ui.staffVt);
     const top = `<div class="hdr-staff">${topbar(tx("पार्किंग कर्मचारी", "Parking staff"), `${L(p)} • ${tx("ड्यूटी पर", "on duty")}`, { back: false, icon: "car", iconCls: "g", right: langToggle() })}</div>`;
     const body = `
       <div class="small muted" style="margin:2px 2px 6px">${tx("डेमो: पार्किंग बदलें", "Demo: switch lot")}</div>
       <div class="chips">${S().parking.map(x => `<button class="chip ${x.id === ui.staffLot ? "on" : ""}" data-act="staffLot" data-arg="${x.id}">${L(x)}</button>`).join("")}</div>
+      <div style="font-weight:700;font-size:15px;margin-top:14px">${tx("1. वाहन चुनें", "1. Choose vehicle")}</div>
+      <div class="vt-grid">
+        ${["all", ...KS.VT].map(v => { const s = v === "all" ? KS.lotStatus(p) : KS.vstat(p, v); return `<button class="vt-tile ${ui.staffVt === v ? "on" : ""}" data-act="staffVt" data-arg="${v}">
+          <span class="vt-ic">${I(v === "all" ? "car" : v, 20)}</span><b>${v === "all" ? t("allVeh") : t(v)}</b><span class="pill ${s}">${t(s)}</span></button>`; }).join("")}
+      </div>
       <div class="card mt12 big-status">
-        <div class="lbl">${tx("अभी का स्टेटस", "Current status")}</div>
-        <div class="val" style="color:${statusColor(p.status)}">${t(p.status)}</div>
+        <div class="lbl">${tx("अभी का स्टेटस", "Current status")} • ${ui.staffVt === "all" ? t("allVeh") : t(ui.staffVt)}</div>
+        <div class="val" style="color:${statusColor(cur)}">${t(cur)}</div>
         <div class="small muted">${tx("आख़िरी अपडेट", "Last update")} <span class="num">${p.at}</span></div>
       </div>
-      <div style="font-weight:700;font-size:16px;margin-top:16px">${tx("एक बटन दबाएँ: स्टेटस सबको दिख जाता है", "Tap one button: everyone sees the status")}</div>
+      <div style="font-weight:700;font-size:15px;margin-top:16px">${tx("2. एक बटन दबाएँ: स्टेटस सबको दिख जाता है", "2. Tap one button: everyone sees the status")}</div>
       <div class="big-btns">
-        ${[["empty", "g"], ["filling", "a"], ["full", "r"]].map(([s, c]) => `<button class="big-btn ${c} ${p.status === s ? "cur" : "dim"}" data-act="setPark" data-arg="${s}">${p.status === s ? I("check", 24, 3) : ""}${t(s)}</button>`).join("")}
+        ${[["empty", "g"], ["filling", "a"], ["full", "r"]].map(([s, c]) => `<button class="big-btn ${c} ${cur === s ? "cur" : "dim"}" data-act="setPark" data-arg="${s}">${cur === s ? I("check", 24, 3) : ""}${t(s)}</button>`).join("")}
+        <button class="big-btn k sm ${cur === "nopark" ? "cur" : "dim"}" data-act="setPark" data-arg="nopark">${cur === "nopark" ? I("check", 20, 3) : I("x", 20, 3)}${ui.staffVt === "all" ? tx("पूरी पार्किंग बंद", "Close whole lot") : tx(`${t(ui.staffVt)}: पार्किंग नहीं`, `No ${t(ui.staffVt).toLowerCase()} parking`)}</button>
       </div>
       <div class="banner green mt12">${I("check", 18)}<div><span>${tx("कोई सेंसर नहीं, कोई बैरियर नहीं", "No sensors, no barriers")}</span></div></div>
       ${ui.staffLog.length ? `<div class="sec">${tx("मेरे अपडेट", "My updates")}</div><div class="card">${ui.staffLog.slice(0, 5).map(l => `<div class="log-li"><span class="num muted">${l.time}</span><div class="grow">${l.text}</div></div>`).join("")}</div>` : ""}`;
@@ -691,8 +705,9 @@
     vtype: v => { ui.vtype = v; render(); },
     parkSheet: id => {
       const p = lotById(id);
-      const alt = p.status === "full" ? nearestEmpty(ui.vtype) : null;
-      ui.sheet = { type: "route", name: L(p), d: p.dist + " " + t("km"), mins: Math.round(p.dist * 5 + 2), mode: tx("(गाड़ी से)", "(by vehicle)"), kind: "parking", m: p.dist * 1000, warn: p.status === "full" ? tx(`यह पार्किंग फुल है${alt ? ": सुझाव " + L(alt) + " (खाली)" : ""}`, `This parking is full${alt ? ": try " + L(alt) + " (empty)" : ""}`) : "" };
+      const pv = KS.vstat(p, ui.vtype);
+      const alt = pv === "full" ? nearestEmpty(ui.vtype) : null;
+      ui.sheet = { type: "route", name: L(p), d: p.dist + " " + t("km"), mins: Math.round(p.dist * 5 + 2), mode: tx("(गाड़ी से)", "(by vehicle)"), kind: "parking", m: p.dist * 1000, warn: pv === "full" ? tx(`यह पार्किंग फुल है${alt ? ": सुझाव " + L(alt) + " (खाली)" : ""}`, `This parking is full${alt ? ": try " + L(alt) + " (empty)" : ""}`) : "" };
       render();
     },
     routeGhat: id => { const g = ghatById(id); ui.sheet = { type: "route", name: L(g), d: "650 " + t("m"), mins: 9, mode: tx("(पैदल)", "(walking)"), kind: "ghat", m: 650 }; render(); },
@@ -754,13 +769,15 @@
       KS.emit("whatsapp_query", { text: inp });
     },
     staffLot: v => { ui.staffLot = v; render(); },
+    staffVt: v => { ui.staffVt = v; render(); },
     setPark: st => {
       const time = KS.tick();
-      KS.update(s => { const p = s.parking.find(x => x.id === ui.staffLot); p.status = st; p.at = time; p.filled = Math.round(p.cap * (st === "empty" ? 0.35 : st === "filling" ? 0.75 : 1)); });
+      const vt = ui.staffVt;
+      KS.update(s => { const p = s.parking.find(x => x.id === ui.staffLot); KS.setVehicle(p, vt, st, time); });
       const p = lotById(ui.staffLot);
-      ui.staffLog.unshift({ time, text: `${L(p)} → ${t(st)}` });
+      ui.staffLog.unshift({ time, text: `${L(p)} • ${vt === "all" ? t("allVeh") : t(vt)} → ${t(st)}` });
       toast(tx("स्टेटस अपडेट: सबके फ़ोन पर दिख रहा है", "Status updated: visible on every phone"));
-      KS.emit("parking_status", { lot: L(p), status: t(st), raw: st });
+      KS.emit("parking_status", { lot: L(p) + (vt === "all" ? "" : " (" + t(vt) + ")"), status: t(st), raw: st, vehicle: vt });
     },
     staffGhat: v => { ui.staffGhat = v; render(); },
     setGhat: c => {
@@ -803,8 +820,8 @@
     if (d.action === "switch_role") { const h = ROLE_HOME[d.payload]; if (h) go(h, true); return; }
     // walkthrough demo hooks
     const demo = d.type;
-    if (demo === "DEMO_PARKING_FULL") { ui.staffLot = "rodi"; go("staff-parking", true); setTimeout(() => ACT.setPark("full"), 700); }
-    if (demo === "DEMO_PARKING_EMPTY") { ui.staffLot = "rodi"; go("staff-parking", true); setTimeout(() => ACT.setPark("empty"), 700); }
+    if (demo === "DEMO_PARKING_FULL") { ui.staffLot = "rodi"; ui.staffVt = "all"; go("staff-parking", true); setTimeout(() => ACT.setPark("full"), 700); }
+    if (demo === "DEMO_PARKING_EMPTY") { ui.staffLot = "rodi"; ui.staffVt = "all"; go("staff-parking", true); setTimeout(() => ACT.setPark("empty"), 700); }
     if (demo === "DEMO_GHAT_HIGH") { ui.staffGhat = "hkp"; go("staff-ghat", true); setTimeout(() => ACT.setGhat("high"), 700); }
     if (demo === "DEMO_COMPLAINT") { ui.toiletTab = "complain"; ui.cstep = 0; ui.cToilet = "T-042"; go("toilet", true); setTimeout(() => ACT.scanToilet(), 1200); setTimeout(() => ACT.issue("water"), 2200); setTimeout(() => ACT.submitComplaint(), 3400); }
     if (demo === "DEMO_LOST") { ui.lostTab = "report"; ui.photo = false; go("lost", true); setTimeout(() => ACT.photo(), 900); setTimeout(() => ACT.submitLost(), 2600); }

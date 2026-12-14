@@ -8,8 +8,8 @@
   const $ = id => document.getElementById(id);
 
   const ui = { tab: "overview", cFilter: "open", ntype: "emergency", flash: null, toast: null };
-  const statusColor = s => ({ empty: "var(--green)", low: "var(--green)", filling: "var(--amber)", medium: "var(--amber)", full: "var(--red)", high: "var(--red)" }[s]);
-  const nextStatus = { empty: "filling", filling: "full", full: "empty" };
+  const statusColor = s => ({ empty: "var(--green)", low: "var(--green)", filling: "var(--amber)", medium: "var(--amber)", full: "var(--red)", high: "var(--red)", nopark: "var(--closed)" }[s]);
+  const nextStatus = { empty: "filling", filling: "full", full: "empty", nopark: "empty" };
 
   const TABS = [
     ["overview", "grid", () => tx("ओवरव्यू", "Overview")],
@@ -110,7 +110,7 @@
       <table><thead><tr><th>${tx("पार्किंग", "Parking")}</th><th>${tx("वाहन", "Vehicles")}</th><th>${tx("क्षमता", "Capacity")}</th><th>${tx("भरा", "Filled")}</th><th>${tx("स्टेटस", "Status")}</th><th>${tx("बदलें", "Set")}</th><th>${tx("आख़िरी अपडेट", "Last update")}</th></tr></thead>
       <tbody>${S().parking.map(p => { const pct = Math.round(p.filled / p.cap * 100); return `
         <tr class="${ui.flash === "p" + p.id ? "flash" : ""}"><td><b>${L(p)}</b><div style="font-size:12px;color:var(--muted)">${p.dist} ${t("km")} ${tx("हर की पैड़ी से", "from Har Ki Pauri")}</div></td>
-        <td>${p.types.map(v => t(v)).join(", ")}</td><td class="num">${p.cap.toLocaleString("en-IN")}</td>
+        <td><div class="vt-chips">${KS.VT.map(v => { const s = KS.vstat(p, v); return `<span class="pill ${s} tap" title="${tx("क्लिक करके बदलें", "Click to change")}" data-act="cycleVeh" data-arg="${p.id}|${v}">${t(v)}: ${t(s)}</span>`; }).join("")}</div></td><td class="num">${p.cap.toLocaleString("en-IN")}</td>
         <td><div class="bar"><i style="width:${pct}%;background:${statusColor(p.status)}"></i></div><span style="font-size:12px" class="num">${pct}%</span></td>
         <td><span class="pill ${p.status}">${t(p.status)}</span></td>
         <td><div class="seg">${[["empty", "g"], ["filling", "a"], ["full", "r"]].map(([s, c]) => `<button class="${c} ${p.status === s ? "on" : ""}" data-act="setPark" data-arg="${p.id}|${s}">${t(s)}</button>`).join("")}</div></td>
@@ -341,10 +341,19 @@
     cyclePark: id => ACT.setPark(id + "|" + nextStatus[S().parking.find(p => p.id === id).status]),
     setPark: arg => {
       const [id, st] = arg.split("|"); const time = KS.tick(); flash("p" + id);
-      KS.update(s => { const p = s.parking.find(x => x.id === id); p.status = st; p.at = time; p.filled = Math.round(p.cap * (st === "empty" ? 0.35 : st === "filling" ? 0.75 : 1)); });
+      KS.update(s => { const p = s.parking.find(x => x.id === id); KS.setVehicle(p, "all", st, time); });
       const p = S().parking.find(x => x.id === id);
       toast(`${L(p)} → ${t(st)}`);
       KS.emit("parking_status", { lot: L(p), status: t(st), raw: st, from: "admin" });
+    },
+    cycleVeh: arg => {
+      const [id, v] = arg.split("|"); const time = KS.tick(); flash("p" + id);
+      const order = { empty: "filling", filling: "full", full: "nopark", nopark: "empty" };
+      const nx = order[KS.vstat(S().parking.find(p => p.id === id), v)];
+      KS.update(s => { KS.setVehicle(s.parking.find(x => x.id === id), v, nx, time); });
+      const p = S().parking.find(x => x.id === id);
+      toast(`${L(p)} • ${t(v)} → ${t(nx)}`);
+      KS.emit("parking_status", { lot: L(p) + " (" + t(v) + ")", status: t(nx), raw: nx, vehicle: v, from: "admin" });
     },
     setGhat: arg => {
       const [id, c] = arg.split("|"); const time = KS.tick(); flash("g" + id);
