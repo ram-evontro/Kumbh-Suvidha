@@ -501,7 +501,7 @@
         <button class="btn btn-green mt12" data-act="startNav">${I("nav", 18)} ${tx("नेविगेशन शुरू करें", "Start navigation")}</button>
         <button class="btn btn-outline mt8" data-act="closeSheet">${tx("बंद करें", "Close")}</button>`;
     } else if (ui.sheet.type === "band") {
-      inner = `<div style="text-align:center"><div class="band">${`<div class="qrw">${KS.qr("band-x", 60)}</div>`}<div style="text-align:left"><b>${t("appName")}</b>${tx("रिस्टबैंड", "Wristband")}</div></div>
+      inner = `<div style="text-align:center"><div class="band-qr-full"><div class="qrbox">${KS.qr("band-x", 180)}</div><div class="band-tag">${I("qr", 14)} <b>${t("appName")}</b> • ${tx("रिस्टबैंड", "Wristband")}</div></div>
         <div class="small muted mt12">${tx("परिवार का नंबर", "Family number")}</div><div style="font:800 28px Poppins">97XXX XXX44</div>
         <button class="btn btn-green mt12" data-act="callFamily">${I("phone", 18)} ${tx("परिवार को कॉल करें", "Call family")}</button>
         <button class="btn btn-outline mt8" data-act="closeSheet">${tx("बंद करें", "Close")}</button></div>`;
