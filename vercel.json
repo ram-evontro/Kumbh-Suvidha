@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": false,
+  "trailingSlash": true,
+  "redirects": [
+    { "source": "/", "destination": "/demo/kumbh_suvidha/", "permanent": false },
+    { "source": "/admin{/}?", "destination": "/demo/kumbh_suvidha/desktop.html", "permanent": false },
+    { "source": "/app{/}?", "destination": "/demo/kumbh_suvidha/app/index.html", "permanent": false }
+  ]
+}
