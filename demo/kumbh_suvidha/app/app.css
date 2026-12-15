@@ -358,3 +358,14 @@ html.standalone, html.standalone body { height: 100dvh; }
 html.standalone .statusbar { height: env(safe-area-inset-top, 0px); min-height: 4px; padding: 0; overflow: hidden; }
 html.standalone .statusbar > * { display: none; }
 html.standalone .bottom-nav { height: calc(66px + env(safe-area-inset-bottom, 0px)); padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+
+/* ---------- Tablet / desktop with ?app=1: app alone in a centred phone-sized frame ---------- */
+html.framed body {
+  display: grid; place-items: center; height: 100dvh;
+  background: radial-gradient(circle at 50% 30%, #4e2814, #2a1408 70%);
+}
+html.framed #app {
+  width: 100%; max-width: 420px; height: min(calc(100dvh - 48px), 880px);
+  border-radius: 36px; box-shadow: 0 0 0 10px #1a0d05, 0 30px 80px rgba(0,0,0,.45);
+  background: var(--cream);
+}

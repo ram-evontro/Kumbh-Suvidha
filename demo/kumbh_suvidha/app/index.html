@@ -8,13 +8,28 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="app.css?v=6">
+  <link rel="stylesheet" href="app.css?v=7">
 </head>
 <body>
   <script>
-    // Opened directly on a real phone (not inside the console's phone frame):
-    // drop the fake status bar and respect the phone's notch / home bar.
-    if (window.top === window.self && window.matchMedia('(max-width: 700px)').matches) document.documentElement.classList.add('standalone');
+    // How the app is shown depends on the device:
+    //  - inside the console's phone frame (iframe): unchanged
+    //  - phone (<= 700px): full-screen app, no fake status bar
+    //  - tablet / desktop: back to the presentation console, or with ?app=1
+    //    the app alone in a centred phone-sized frame
+    (function () {
+      if (window.top !== window.self) return;
+      var root = document.documentElement;
+      var mq = window.matchMedia('(max-width: 700px)');
+      var appOnly = /[?&]app=1/.test(window.location.search);
+      function apply() {
+        if (mq.matches) { root.classList.add('standalone'); root.classList.remove('framed'); }
+        else if (appOnly) { root.classList.add('framed'); root.classList.remove('standalone'); }
+        else window.location.replace('../index.html');
+      }
+      apply();
+      if (mq.addEventListener) mq.addEventListener('change', apply); else mq.addListener(apply);
+    })();
   </script>
   <div id="app"></div>
   <script src="../shared/core.js?v=2"></script>
