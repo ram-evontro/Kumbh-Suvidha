@@ -352,3 +352,9 @@ body.dark .meet { background: #1d2a35; }
 .map-foot span { display: inline-flex; align-items: center; gap: 4px; }
 .map-foot a { color: var(--blue); font-weight: 700; text-decoration: none; white-space: nowrap; }
 .route-map.live .rm-dest svg { width: 16px; height: 16px; }
+
+/* ---------- Real phone (app opened directly, not in the console frame) ---------- */
+html.standalone, html.standalone body { height: 100dvh; }
+html.standalone .statusbar { height: env(safe-area-inset-top, 0px); min-height: 4px; padding: 0; overflow: hidden; }
+html.standalone .statusbar > * { display: none; }
+html.standalone .bottom-nav { height: calc(66px + env(safe-area-inset-bottom, 0px)); padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }

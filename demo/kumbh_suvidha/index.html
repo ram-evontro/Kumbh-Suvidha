@@ -5,6 +5,17 @@
     if (window.location.pathname.endsWith('/kumbh_suvidha')) {
       window.location.replace(window.location.pathname + '/' + window.location.search + window.location.hash);
     }
+    // On a phone, open only the pilgrim app, full-screen, instead of the presentation console.
+    // Also reacts when the window is resized to phone width (e.g. DevTools device mode).
+    // Add ?console=1 to the URL to force the console on a small screen.
+    else if (!/[?&]console=1/.test(window.location.search)) {
+      (function () {
+        var mq = window.matchMedia('(max-width: 700px)');
+        function toApp() { if (mq.matches) window.location.replace('app/index.html'); }
+        toApp();
+        if (mq.addEventListener) mq.addEventListener('change', toApp); else mq.addListener(toApp);
+      })();
+    }
   </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -65,7 +76,7 @@
           name: "KUMBH SUVIDHA",
           tagline: "• कुंभ सुविधा • Pilgrim Services Command Hub",
           clientBadge: "HARIDWAR KUMBH • PROPOSAL CONCEPT",
-          headerLinks: [{ label: "System design • HLD / LLD", href: "../../docs/design/" }],
+          headerLinks: [{ label: "System design • HLD / LLD", href: "../../docs/design/index.html" }],
           themeColor: "hsl(26, 76%, 55%)",
           themeGlow: "rgba(227, 135, 58, 0.25)",
           themeHover: "hsl(26, 76%, 45%)",
