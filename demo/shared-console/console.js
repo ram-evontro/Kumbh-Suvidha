@@ -51,6 +51,7 @@
         <h1>${config.brand.name} <span>${config.brand.tagline}</span></h1>
       </div>
       <div style="display: flex; gap: 8px; align-items: center;">
+        ${(config.brand.headerLinks || []).map(l => `<a class="header-link" href="${l.href}" target="_blank" rel="noopener">${l.label}<span aria-hidden="true">↗</span></a>`).join("")}
         <span class="client-badge" id="headerConceptBadge">${config.brand.clientBadge}</span>
       </div>
     </header>

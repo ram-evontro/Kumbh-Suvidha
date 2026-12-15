@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kumbh Suvidha system design</title>
+<meta name="claude:search" content="High-level and low-level design (HLD and LLD) for Kumbh Suvidha, a software-only pilgrim services platform: parking, ghat crowd, toilets, lost and found, SOS and notices. Readers browse architecture and deployment diagrams, sequence diagrams for each workflow, state machines, data model, API and event contracts. Saffron, brown and cream technical design document, like a software architecture spec.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Hind:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#fdf4e3,#1b0e06);--card:light-dark(#fffaf1,#2a1a0f);--ink:light-dark(#3a1d0e,#f6e7d2);--muted:light-dark(#7d5c46,#c9ad92);
+ --line:light-dark(#efdcbf,#4a3020);--soft:light-dark(#f8e9cf,#33200f);
+ --brown:#3d1f0f;--saff:#e3873a;--saffd:light-dark(#c96d22,#f0a35f);--saffl:light-dark(#fbe3c8,#4a2a12);
+ --green:light-dark(#3e6e4e,#7fbf93);--greenl:light-dark(#dcebe0,#1f3427);--amber:light-dark(#b07a12,#e8c06a);--amberl:light-dark(#f8ead0,#3d2e10);
+ --red:light-dark(#b5482f,#ef8a72);--redl:light-dark(#f6ddd5,#45201a);--blue:light-dark(#2f6690,#8cbbe0);--bluel:light-dark(#dde9f3,#182a3a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Hind,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:Poppins,system-ui,sans-serif;line-height:1.12;margin:0}
+h2{font-size:clamp(26px,3.4vw,38px);font-weight:700;margin-bottom:10px}
+h3{font-size:19px;font-weight:700;margin:26px 0 8px}
+p{margin:0 0 12px;max-width:72ch}
+a{color:var(--saffd)}
+.band{padding-block:clamp(30px,4.5vw,64px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--soft)}
+.lead{font-size:18px;color:var(--muted);max-width:75ch}
+/* hero */
+.hero{background:#3d1f0f;color:#fdf4e3;padding-bottom:28px}
+.hero h1{font-size:clamp(34px,5vw,52px);font-weight:800;color:#fff}
+.hero .sub{color:#e9c9a5;font-size:18px;max-width:80ch;margin-top:12px}
+.hero .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.hero .meta span{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);padding:4px 12px;border-radius:999px;font-size:14px}
+.hero figure{margin:26px 0 0;background:#fdf4e3;color:#3a1d0e;border-radius:20px;padding:14px}
+.hero figcaption{color:#7d5c46}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}
+.figs div{border-top:2px solid var(--saff);padding-top:8px}
+.figs b{display:block;font:700 clamp(22px,2.6vw,30px) Poppins,sans-serif;color:#fff}
+.figs span{color:#e9c9a5;font-size:14.5px}
+@media(max-width:720px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* nav */
+nav.toc{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.toc .scroll{display:flex;gap:6px;padding:10px max(5vw,16px);white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--ink);font:600 14px Poppins,sans-serif;padding:8px 12px;border-radius:999px;min-height:36px;display:inline-flex;align-items:center}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--saffl);outline:none}
+nav.toc .sep{flex:none;align-self:center;color:var(--muted);font:700 13px Poppins;padding:0 6px 0 10px}
+/* blocks */
+figure{margin:18px 0}
+figure svg{display:block;width:100%;height:auto}
+.dia{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px}
+.dia svg{min-width:720px}
+figcaption{font-size:14.5px;color:var(--muted);margin-top:8px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:860px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.card h4{font-size:16.5px;margin-bottom:6px}
+.card p{font-size:15.5px;margin:0}
+.tag{display:inline-block;font:600 12.5px Poppins,sans-serif;padding:2px 9px;border-radius:999px;background:var(--saffl);color:var(--saffd);margin:2px 4px 2px 0}
+.tag.g{background:var(--greenl);color:var(--green)}.tag.b{background:var(--bluel);color:var(--blue)}.tag.r{background:var(--redl);color:var(--red)}.tag.a{background:var(--amberl);color:var(--amber)}
+ul{margin:6px 0 12px;padding-left:20px}li{margin:3px 0}
+.key{background:#ffd9b0;color:#3a1d0e;border-radius:16px;padding:16px 18px}
+.key b{font-family:Poppins,sans-serif}
+/* tables */
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--card);margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 13.5px Poppins,sans-serif;color:var(--muted);background:var(--soft)}
+tr:last-child td{border-bottom:0}
+td code,p code,li code{font:13.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--soft);padding:1px 5px;border-radius:5px}
+.m{font:600 12.5px ui-monospace,Menlo,monospace;padding:2px 7px;border-radius:6px;color:#fff;background:var(--blue)}
+.m.post{background:#3e6e4e}.m.patch{background:#b07a12}.m.ws{background:#7a4ea0}.m.del{background:#b5482f}
+pre{background:#2a1408;color:#f6e7d2;border-radius:14px;padding:14px 16px;font:13.5px/1.5 ui-monospace,Menlo,monospace;margin:0;overflow-x:auto}
+.code{position:relative;margin:12px 0}
+.code button{position:absolute;top:8px;right:8px;font:600 13px Poppins;border:0;border-radius:8px;padding:6px 12px;background:#e3873a;color:#2a1408;cursor:pointer;min-height:32px}
+.code button:focus-visible{outline:3px solid #fff}
+/* state machines */
+.sm{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0}
+.sm .st{font:600 14px Poppins,sans-serif;padding:7px 14px;border-radius:999px;background:var(--card);border:2px solid var(--line)}
+.sm .st.s{border-color:var(--saff)}.sm .st.e{background:var(--greenl);border-color:var(--green);color:var(--green)}.sm .st.x{background:var(--redl);border-color:var(--red);color:var(--red)}
+.sm .ar{color:var(--muted);font-size:13.5px;display:inline-flex;align-items:center;gap:4px}
+.sm .ar::after{content:"→";font-size:18px;color:var(--saffd)}
+.smnote{font-size:14.5px;color:var(--muted);margin:-4px 0 14px}
+/* workflow tabs */
+.wtabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.wtabs button{font:600 14.5px Poppins,sans-serif;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 16px;min-height:44px;cursor:pointer}
+.wtabs button[aria-selected=true]{background:#e3873a;color:#2a1408;border-color:#e3873a}
+.wtabs button:focus-visible{outline:3px solid var(--saff);outline-offset:2px}
+.steps{display:grid;gap:8px;margin:12px 0;counter-reset:s}
+.steps li{list-style:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px 10px 48px;position:relative;margin:0}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:12px;top:9px;width:26px;height:26px;border-radius:50%;background:var(--saff);color:#2a1408;font:700 13px Poppins;display:grid;place-items:center}
+.steps{padding:0}
+.wsteps{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+/* entities */
+.ents{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:12px}
+.ent{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ent h4{font-size:15px;padding:8px 12px;background:#3d1f0f;color:#fdf4e3;display:flex;justify-content:space-between;gap:8px}
+.ent h4 small{font:500 12.5px Hind;color:#e9c9a5}
+.ent ul{list-style:none;margin:0;padding:6px 12px 10px}
+.ent li{font:13.5px/1.45 ui-monospace,Menlo,monospace;display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding:3px 0}
+.ent li:last-child{border:0}
+.ent li i{font-style:normal;color:var(--muted);text-align:right}
+.ent li.pk{color:var(--saffd);font-weight:700}.ent li.fk i{color:var(--blue)}
+.sw{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.sw div{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 12px 6px 6px;font-size:14.5px}
+.sw i{width:30px;height:30px;border-radius:8px;display:block}
+footer{background:#3d1f0f;color:#e9c9a5;font-size:14.5px}
+footer b{color:#fff}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font:600 12.5px Poppins;color:var(--muted)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero" id="top">
+ <div class="wrap">
+  <h1>Kumbh Suvidha system design</h1>
+  <p class="sub">High-level and low-level design for the pilgrim services platform proposed for the Haridwar Kumbh. The core idea: a few thousand staff phones <b style="color:#fff">write</b> status with one tap, and crores of pilgrim phones <b style="color:#fff">read</b> one small cached snapshot. Complaints, lost &amp; found and SOS form a small transactional core that fans out alerts in seconds. No sensors, cameras or LED boards.</p>
+  <div class="meta"><span>HLD + LLD</span><span>Version 1.0 • draft for review</span><span>Based on REQUIREMENTS.md and the clickable demo</span></div>
+
+  <figure>
+   <div class="dia" style="border:0;padding:0;background:transparent">
+   <svg viewBox="0 0 1180 520" role="img" aria-label="System context: pilgrim and staff channels connect through a CDN and API gateway to domain services, which use PostgreSQL, Redis, a queue and object storage, and send alerts through push, WhatsApp and SMS providers." font-family="Hind, sans-serif">
+    <defs>
+     <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d5c46"/></marker>
+     <marker id="ahs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c96d22"/></marker>
+    </defs>
+    <!-- column panels -->
+    <g font-family="Poppins, sans-serif" font-size="13" font-weight="700" fill="#7d5c46">
+     <text x="20" y="22">Who &amp; how</text><text x="262" y="22">Edge</text><text x="480" y="22">Domain services</text><text x="790" y="22">Data</text><text x="1000" y="22">External</text>
+    </g>
+    <rect x="10" y="34" width="210" height="476" rx="16" fill="#fbe3c8"/>
+    <rect x="252" y="34" width="190" height="476" rx="16" fill="#f3e6d3"/>
+    <rect x="470" y="34" width="290" height="476" rx="16" fill="#fffaf1" stroke="#efdcbf"/>
+    <rect x="780" y="34" width="200" height="476" rx="16" fill="#dde9f3"/>
+    <rect x="1000" y="34" width="170" height="476" rx="16" fill="#f3e6d3"/>
+    <!-- channels -->
+    <g font-size="13.5" fill="#3a1d0e">
+     <g><rect x="24" y="50" width="182" height="52" rx="10" fill="#fff"/><text x="36" y="72" font-weight="700">Pilgrim web app (PWA)</text><text x="36" y="90" fill="#7d5c46" font-size="12.5">opened from printed QR</text></g>
+     <g><rect x="24" y="112" width="182" height="52" rx="10" fill="#fff"/><text x="36" y="134" font-weight="700">Android app</text><text x="36" y="152" fill="#7d5c46" font-size="12.5">offline maps + cache</text></g>
+     <g><rect x="24" y="174" width="182" height="52" rx="10" fill="#fff"/><text x="36" y="196" font-weight="700">WhatsApp bot</text><text x="36" y="214" fill="#7d5c46" font-size="12.5">"Hi" → numbered menu</text></g>
+     <g><rect x="24" y="258" width="182" height="52" rx="10" fill="#fff"/><text x="36" y="280" font-weight="700">Field staff app</text><text x="36" y="298" fill="#7d5c46" font-size="12.5">parking • ghat • desk • medical</text></g>
+     <g><rect x="24" y="320" width="182" height="52" rx="10" fill="#fff"/><text x="36" y="342" font-weight="700">Sanitation contractor</text><text x="36" y="360" fill="#7d5c46" font-size="12.5">complaint queue</text></g>
+     <g><rect x="24" y="404" width="182" height="52" rx="10" fill="#3d1f0f"/><text x="36" y="426" font-weight="700" fill="#fff">Admin control panel</text><text x="36" y="444" fill="#e9c9a5" font-size="12.5">KPIs • alerts • notices</text></g>
+     <text x="24" y="244" font-size="12" fill="#7d5c46" font-weight="600">PILGRIMS (anonymous)</text>
+     <text x="24" y="394" font-size="12" fill="#7d5c46" font-weight="600">OFFICIALS (OTP + role)</text>
+    </g>
+    <!-- edge -->
+    <g font-size="13.5" fill="#3a1d0e">
+     <rect x="266" y="62" width="162" height="120" rx="12" fill="#e3873a"/>
+     <text x="280" y="88" font-weight="700" fill="#2a1408">CDN + WAF</text>
+     <text x="280" y="108" font-size="12.5" fill="#2a1408">snapshot.json (5 s TTL)</text>
+     <text x="280" y="126" font-size="12.5" fill="#2a1408">PWA shell, map tiles</text>
+     <text x="280" y="144" font-size="12.5" fill="#2a1408">bot &amp; DDoS shield</text>
+     <rect x="266" y="236" width="162" height="76" rx="12" fill="#fff"/>
+     <text x="280" y="262" font-weight="700">API gateway</text><text x="280" y="282" font-size="12.5" fill="#7d5c46">JWT • RBAC • rate limit</text><text x="280" y="298" font-size="12.5" fill="#7d5c46">idempotency keys</text>
+     <rect x="266" y="374" width="162" height="76" rx="12" fill="#fff"/>
+     <text x="280" y="400" font-weight="700">Realtime gateway</text><text x="280" y="420" font-size="12.5" fill="#7d5c46">WebSocket / SSE</text><text x="280" y="436" font-size="12.5" fill="#7d5c46">desks • posts • admin</text>
+    </g>
+    <!-- services -->
+    <g font-size="13" fill="#3a1d0e">
+     <g><rect x="484" y="50" width="128" height="58" rx="10" fill="#dcebe0"/><text x="494" y="74" font-weight="700">Facility &amp;</text><text x="494" y="92" font-weight="700">Live status</text></g>
+     <g><rect x="620" y="50" width="128" height="58" rx="10" fill="#fff" stroke="#efdcbf"/><text x="630" y="74" font-weight="700">Snapshot</text><text x="630" y="92" font-weight="700">publisher</text></g>
+     <g><rect x="484" y="118" width="128" height="58" rx="10" fill="#fff" stroke="#efdcbf"/><text x="494" y="142" font-weight="700">Complaints</text><text x="494" y="160" fill="#7d5c46" font-size="12">tickets + SLA</text></g>
+     <g><rect x="620" y="118" width="128" height="58" rx="10" fill="#fff" stroke="#efdcbf"/><text x="630" y="142" font-weight="700">Lost &amp; found</text><text x="630" y="160" fill="#7d5c46" font-size="12">cases • wristbands</text></g>
+     <g><rect x="484" y="186" width="128" height="58" rx="10" fill="#f6ddd5"/><text x="494" y="210" font-weight="700">SOS &amp; dispatch</text><text x="494" y="228" fill="#7d5c46" font-size="12">nearest post</text></g>
+     <g><rect x="620" y="186" width="128" height="58" rx="10" fill="#fff" stroke="#efdcbf"/><text x="630" y="210" font-weight="700">Notices &amp;</text><text x="630" y="228" font-weight="700">diversions</text></g>
+     <g><rect x="484" y="254" width="128" height="58" rx="10" fill="#fff" stroke="#efdcbf"/><text x="494" y="278" font-weight="700">Bot service</text><text x="494" y="296" fill="#7d5c46" font-size="12">menu state</text></g>
+     <g><rect x="620" y="254" width="128" height="58" rx="10" fill="#fff" stroke="#efdcbf"/><text x="630" y="278" font-weight="700">Notifier</text><text x="630" y="296" fill="#7d5c46" font-size="12">push • WA • SMS</text></g>
+     <g><rect x="484" y="322" width="128" height="58" rx="10" fill="#fff" stroke="#efdcbf"/><text x="494" y="346" font-weight="700">Identity &amp; RBAC</text><text x="494" y="364" fill="#7d5c46" font-size="12">OTP • shifts</text></g>
+     <g><rect x="620" y="322" width="128" height="58" rx="10" fill="#fff" stroke="#efdcbf"/><text x="630" y="346" font-weight="700">Geo &amp; routing</text><text x="630" y="364" fill="#7d5c46" font-size="12">PostGIS • OSRM</text></g>
+     <g><rect x="484" y="390" width="128" height="58" rx="10" fill="#fff" stroke="#efdcbf"/><text x="494" y="414" font-weight="700">QR service</text><text x="494" y="432" fill="#7d5c46" font-size="12">signed codes</text></g>
+     <g><rect x="620" y="390" width="128" height="58" rx="10" fill="#fff" stroke="#efdcbf"/><text x="630" y="414" font-weight="700">Reports &amp;</text><text x="630" y="432" font-weight="700">audit</text></g>
+     <text x="484" y="482" font-size="12" fill="#7d5c46">Modular monolith first; services split along these lines.</text>
+    </g>
+    <!-- data -->
+    <g font-size="13" fill="#3a1d0e">
+     <rect x="794" y="50" width="172" height="68" rx="10" fill="#fff"/><text x="806" y="74" font-weight="700">PostgreSQL + PostGIS</text><text x="806" y="94" font-size="12" fill="#7d5c46">master data • cases • audit</text><text x="806" y="110" font-size="12" fill="#7d5c46">primary + read replica</text>
+     <rect x="794" y="130" width="172" height="68" rx="10" fill="#fff"/><text x="806" y="154" font-weight="700">Redis</text><text x="806" y="174" font-size="12" fill="#7d5c46">live status • pub/sub</text><text x="806" y="190" font-size="12" fill="#7d5c46">rate limits • bot sessions</text>
+     <rect x="794" y="210" width="172" height="58" rx="10" fill="#fff"/><text x="806" y="234" font-weight="700">Job queue</text><text x="806" y="252" font-size="12" fill="#7d5c46">outbound messages, retries</text>
+     <rect x="794" y="280" width="172" height="58" rx="10" fill="#fff"/><text x="806" y="304" font-weight="700">Object storage</text><text x="806" y="322" font-size="12" fill="#7d5c46">photos (encrypted, TTL)</text>
+     <rect x="794" y="350" width="172" height="58" rx="10" fill="#fff"/><text x="806" y="374" font-weight="700">Snapshot origin</text><text x="806" y="392" font-size="12" fill="#7d5c46">snapshot.json + version</text>
+     <rect x="794" y="420" width="172" height="58" rx="10" fill="#fff"/><text x="806" y="444" font-weight="700">Logs &amp; metrics</text><text x="806" y="462" font-size="12" fill="#7d5c46">180-day log retention</text>
+    </g>
+    <!-- external -->
+    <g font-size="13" fill="#3a1d0e">
+     <rect x="1012" y="50" width="146" height="54" rx="10" fill="#fff"/><text x="1024" y="74" font-weight="700">Push (FCM)</text><text x="1024" y="92" font-size="12" fill="#7d5c46">app + staff alerts</text>
+     <rect x="1012" y="114" width="146" height="54" rx="10" fill="#fff"/><text x="1024" y="138" font-weight="700">WhatsApp BSP</text><text x="1024" y="156" font-size="12" fill="#7d5c46">Business API</text>
+     <rect x="1012" y="178" width="146" height="54" rx="10" fill="#fff"/><text x="1024" y="202" font-weight="700">SMS gateway</text><text x="1024" y="220" font-size="12" fill="#7d5c46">DLT templates, OTP</text>
+     <rect x="1012" y="242" width="146" height="54" rx="10" fill="#fff"/><text x="1024" y="266" font-weight="700">Masked calling</text><text x="1024" y="284" font-size="12" fill="#7d5c46">wristband "Call"</text>
+     <rect x="1012" y="306" width="146" height="54" rx="10" fill="#fff"/><text x="1024" y="330" font-weight="700">Map tiles</text><text x="1024" y="348" font-size="12" fill="#7d5c46">OSM / MapmyIndia</text>
+     <rect x="1012" y="370" width="146" height="66" rx="10" fill="#fff" stroke="#7d5c46" stroke-dasharray="4 4"/><text x="1024" y="394" font-weight="700">Police control</text><text x="1024" y="412" font-weight="700">room / 112</text><text x="1024" y="428" font-size="12" fill="#7d5c46">phase 2 integration</text>
+    </g>
+    <!-- arrows -->
+    <g stroke-width="2.4" fill="none">
+     <path d="M206 76 C 236 76, 240 100, 264 104" stroke="#c96d22" marker-end="url(#ahs)"/>
+     <path d="M206 138 C 236 138, 240 124, 264 122" stroke="#c96d22" marker-end="url(#ahs)"/>
+     <path d="M206 200 C 236 200, 236 262, 264 266" stroke="#7d5c46" marker-end="url(#ah)"/>
+     <path d="M206 284 L 264 280" stroke="#7d5c46" marker-end="url(#ah)"/>
+     <path d="M206 346 C 236 346, 240 300, 264 296" stroke="#7d5c46" marker-end="url(#ah)"/>
+     <path d="M206 430 L 264 418" stroke="#7d5c46" marker-start="url(#ah)" marker-end="url(#ah)"/>
+     <path d="M428 274 L 482 274" stroke="#7d5c46" marker-end="url(#ah)"/>
+     <path d="M428 412 C 452 412, 452 300, 482 290" stroke="#7d5c46" stroke-dasharray="5 4" marker-start="url(#ah)"/>
+     <path d="M760 160 L 792 160" stroke="#7d5c46" marker-end="url(#ah)"/>
+     <path d="M760 90 C 776 90, 776 84, 792 84" stroke="#7d5c46" marker-end="url(#ah)"/>
+     <path d="M748 80 C 770 120, 770 360, 792 376" stroke="#c96d22" marker-end="url(#ahs)"/>
+     <path d="M794 392 C 700 505, 456 505, 456 330 L 456 170 C 456 150, 446 146, 430 146" stroke="#c96d22" stroke-dasharray="7 5" marker-end="url(#ahs)"/>
+     <path d="M966 240 C 990 240, 990 150, 1010 140" stroke="#7d5c46" marker-end="url(#ah)"/>
+     <path d="M966 240 C 990 240, 990 80, 1010 78" stroke="#7d5c46" marker-end="url(#ah)"/>
+     <path d="M966 240 C 990 240, 990 200, 1010 204" stroke="#7d5c46" marker-end="url(#ah)"/>
+    </g>
+    <g font-size="12" font-weight="600">
+     <text x="214" y="58" fill="#c96d22">GET snapshot</text>
+     <text x="214" y="246" fill="#7d5c46">webhook</text>
+     <text x="436" y="266" fill="#7d5c46">REST</text>
+     <text x="436" y="338" fill="#7d5c46">events</text>
+     <text x="560" y="506" fill="#c96d22">origin pull → CDN edge (hot read path)</text>
+     <text x="986" y="112" fill="#7d5c46" text-anchor="end">send</text>
+    </g>
+   </svg>
+   </div>
+   <figcaption>System context. The saffron path is the hot read path: staff writes update Redis, the publisher rebuilds one small snapshot, and the CDN serves it to every pilgrim. Officials talk to the API gateway and receive live alerts over the realtime gateway.</figcaption>
+  </figure>
+
+  <div class="figs">
+   <div><b>~15 s</b><span>staff tap → visible on pilgrim phones (target)</span></div>
+   <div><b>≤ 5 s</b><span>SOS and missing-person alert reaches desks and posts</span></div>
+   <div><b>3 channels</b><span>QR web app, WhatsApp, Android (offline)</span></div>
+   <div><b>0</b><span>sensors, cameras or LED boards</span></div>
+  </div>
+ </div>
+</header>
+
+<nav class="toc" aria-label="Sections"><div class="scroll">
+ <span class="sep">HLD</span>
+ <a href="#goals">Goals</a><a href="#architecture">Architecture</a><a href="#paths">Read &amp; write paths</a><a href="#deploy">Deployment</a><a href="#security">Security</a><a href="#scale">Scale &amp; NFRs</a><a href="#stack">Tech stack</a>
+ <span class="sep">LLD</span>
+ <a href="#modules">Modules</a><a href="#data">Data model</a><a href="#api">APIs</a><a href="#events">Events</a><a href="#workflows">Workflows</a><a href="#states">State machines</a><a href="#algo">Algorithms</a><a href="#offline">Offline</a><a href="#ux">Screens &amp; UI</a><a href="#ops">Operations</a><a href="#decisions">Decisions</a>
+</div></nav>
+
+<!-- ================= HLD ================= -->
+<section class="band" id="goals"><div class="wrap">
+ <h2>Goals and constraints that shape the design</h2>
+ <p class="lead">Every architectural choice below traces back to these. The two that matter most: there is no hardware, so all live data comes from people tapping buttons; and the audience is enormous but mostly reads.</p>
+ <div class="grid3" style="margin-top:16px">
+  <div class="card"><h4>Software only</h4><p>Status comes from staff, police and volunteers on their own phones (NF-1, NF-2). The platform must make a one-tap update trustworthy: who tapped, when, and whether it has gone stale.</p></div>
+  <div class="card"><h4>Read-heavy at crore scale</h4><p>15–20 crore visits expected over the Haridwar Kumbh (police planning estimate cited in the concept video). Pilgrims mostly read status; serving it from a CDN is the only cost-effective way (NF-3).</p></div>
+  <div class="card"><h4>Seconds matter</h4><p>SOS, missing-person broadcasts and staff updates must land within seconds (NF-6), on weak networks (NF-4), in Hindi first (NF-5).</p></div>
+  <div class="card"><h4>No install, no sign-up</h4><p>Pilgrims open a QR link or WhatsApp. Basic information needs no registration (NF-7). Reporting flows use a device token, not an account.</p></div>
+  <div class="card"><h4>Privacy by default</h4><p>Family numbers are masked, missing-person data is visible only to desks and admin (NF-8), and personal data follows India's DPDP Act 2023.</p></div>
+  <div class="card"><h4>Launch fast, run for weeks</h4><p>The Mela is a fixed-date event. Favour managed services and a modular monolith that can be load-tested and frozen well before the first snan date.</p></div>
+ </div>
+</div></section>
+
+<section class="band alt" id="architecture"><div class="wrap">
+ <h2>Architecture: four layers, one hot path</h2>
+ <p class="lead">Clients never query the database for public status. They read a versioned snapshot through the CDN. Everything officials do goes through the API gateway with a role check, and alerts reach them over a realtime gateway.</p>
+ <div class="grid2" style="margin-top:14px">
+  <div class="card"><h4>1. Channels</h4><p>Pilgrim PWA and Android app share one codebase (PWA wrapped for Android with offline storage). WhatsApp bot answers from the same snapshot. Staff app is the same PWA with role-based home screens. Admin panel is a desktop web app.</p></div>
+  <div class="card"><h4>2. Edge</h4><p>CDN with WAF and bot protection serves the app shell, map tiles and <code>snapshot.json</code>. API gateway terminates TLS, validates JWTs, applies per-device and per-IP rate limits, and enforces idempotency keys on writes.</p></div>
+  <div class="card"><h4>3. Domain services</h4><p>Facility &amp; status, complaints, lost &amp; found, SOS &amp; dispatch, notices, bot, notifier, identity, geo/routing, QR and reports. Start as one deployable with these module boundaries; split SOS and notifier out first if load demands it.</p></div>
+  <div class="card"><h4>4. Data</h4><p>PostgreSQL + PostGIS is the source of truth. Redis holds live status, pub/sub fan-out, rate-limit counters and bot sessions. A job queue carries outbound messages with retries. Photos live in encrypted object storage with a retention timer.</p></div>
+ </div>
+ <h3>Channel comparison</h3>
+ <div class="tw"><table class="stack"><thead><tr><th>Channel</th><th>Who</th><th>Reads from</th><th>Can write</th><th>Works offline</th></tr></thead><tbody>
+  <tr><td>QR web app (PWA)</td><td>Pilgrims</td><td>CDN snapshot + master data</td><td>Complaint, missing report, SOS, meeting point</td><td>Last snapshot cached; writes need network</td></tr>
+  <tr><td>Android app</td><td>Pilgrims</td><td>Same, plus offline map pack</td><td>Same; SOS falls back to SMS</td><td>Yes: maps, facilities, last status, queued writes</td></tr>
+  <tr><td>WhatsApp bot</td><td>Pilgrims without the app</td><td>Snapshot via bot service</td><td>Menu queries; optional complaint by toilet ID</td><td>Uses WhatsApp's own delivery</td></tr>
+  <tr><td>Staff app</td><td>Parking, police, desks, medical, contractors</td><td>API (scoped to assignment)</td><td>Status taps, found, dispatch, resolve</td><td>Taps queue and retry with idempotency key</td></tr>
+  <tr><td>Admin panel</td><td>Mela administration</td><td>API + realtime alerts</td><td>Overrides, notices, diversions, master data, QR</td><td>No (control room has fixed network)</td></tr>
+ </tbody></table></div>
+</div></section>
+
+<section class="band" id="paths"><div class="wrap">
+ <h2>Read and write paths are deliberately different</h2>
+ <p class="lead">Writes are few, authenticated and auditable. Reads are many, anonymous and cacheable. Keeping them apart is what lets a small backend serve a crore-scale crowd.</p>
+ <figure><div class="dia">
+  <svg viewBox="0 0 1100 300" role="img" aria-label="Write path: staff app posts a status tap to the API, which writes PostgreSQL and Redis and publishes an event; the snapshot publisher rebuilds snapshot.json. Read path: pilgrim apps fetch snapshot.json from the CDN every 15 seconds with ETag." font-family="Hind, sans-serif" font-size="13.5">
+   <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+   <g style="color:var(--ink)" fill="currentColor">
+    <text x="10" y="24" font-family="Poppins" font-weight="700" font-size="14" fill="var(--green)">WRITE PATH • a few thousand staff phones</text>
+    <text x="10" y="184" font-family="Poppins" font-weight="700" font-size="14" fill="var(--saffd)">READ PATH • crores of pilgrim phones</text>
+   </g>
+   <g fill="var(--card)" stroke="var(--line)" stroke-width="1.5">
+    <rect x="10" y="40" width="150" height="70" rx="12"/><rect x="210" y="40" width="160" height="70" rx="12"/><rect x="420" y="40" width="190" height="70" rx="12"/><rect x="660" y="40" width="170" height="70" rx="12"/><rect x="880" y="40" width="200" height="70" rx="12"/>
+    <rect x="10" y="200" width="150" height="70" rx="12"/><rect x="210" y="200" width="160" height="70" rx="12" fill="var(--saffl)"/><rect x="420" y="200" width="190" height="70" rx="12"/>
+   </g>
+   <g fill="var(--ink)">
+    <text x="24" y="70" font-weight="700">Staff app</text><text x="24" y="90" fill="var(--muted)">one tap + idem key</text>
+    <text x="224" y="70" font-weight="700">API gateway</text><text x="224" y="90" fill="var(--muted)">JWT, role, scope</text>
+    <text x="434" y="70" font-weight="700">Status service</text><text x="434" y="90" fill="var(--muted)">PG upsert + audit row</text>
+    <text x="674" y="70" font-weight="700">Redis</text><text x="674" y="90" fill="var(--muted)">hash + PUBLISH event</text>
+    <text x="894" y="70" font-weight="700">Snapshot publisher</text><text x="894" y="90" fill="var(--muted)">debounce 2 s, v+1</text>
+    <text x="24" y="230" font-weight="700">Pilgrim app</text><text x="24" y="250" fill="var(--muted)">poll 15 s, If-None-Match</text>
+    <text x="224" y="230" font-weight="700">CDN edge</text><text x="224" y="250" fill="var(--muted)">max-age 5, SWR 30</text>
+    <text x="434" y="230" font-weight="700">Snapshot origin</text><text x="434" y="250" fill="var(--muted)">~30 KB gzip JSON</text>
+   </g>
+   <g stroke="var(--green)" stroke-width="2.4" style="color:var(--green)" fill="none">
+    <path d="M160 75H206" marker-end="url(#a2)"/><path d="M370 75H416" marker-end="url(#a2)"/><path d="M610 75H656" marker-end="url(#a2)"/><path d="M830 75H876" marker-end="url(#a2)"/>
+   </g>
+   <g stroke="var(--saffd)" stroke-width="2.4" style="color:var(--saffd)" fill="none">
+    <path d="M206 235H164" marker-end="url(#a2)"/><path d="M416 235H374" marker-end="url(#a2)"/>
+    <path d="M980 110 C 980 170, 700 160, 614 222" stroke-dasharray="6 5" marker-end="url(#a2)"/>
+   </g>
+   <g font-size="12.5" font-weight="600">
+    <text x="760" y="160" fill="var(--saffd)">writes new snapshot.json</text>
+    <text x="640" y="245" fill="var(--muted)">304 Not Modified most of the time:</text>
+    <text x="640" y="263" fill="var(--muted)">the phone downloads nothing new.</text>
+    <text x="700" y="135" fill="var(--green)">also → realtime gateway → admin map</text>
+   </g>
+  </svg></div>
+  <figcaption>A tap is durable in PostgreSQL before it is acknowledged. The publisher debounces bursts (for example, 40 lots changing at 06:00) into one new snapshot version.</figcaption>
+ </figure>
+ <div class="key"><b>Why polling through a CDN, not WebSockets for pilgrims:</b> a phone holding a socket on a congested 4G cell costs battery and server memory for every pilgrim. A 304 response from a CDN edge costs almost nothing, survives reconnects, and caps origin load at one request per edge every few seconds no matter how many pilgrims there are. WebSockets are kept for the few thousand official screens that need push.</div>
+</div></section>
+
+<section class="band alt" id="deploy"><div class="wrap">
+ <h2>Deployment: one Indian region, two zones, everything stateless behind the gateway</h2>
+ <p class="lead">Host in an Indian region on a MeitY-empanelled cloud (a usual requirement for state government work) so personal data stays in India. App containers scale horizontally; state lives only in managed data services.</p>
+ <figure><div class="dia">
+  <svg viewBox="0 0 1100 400" role="img" aria-label="Deployment: users reach a CDN and WAF, then a load balancer in an Indian cloud region with two availability zones. Each zone runs API, realtime, worker and bot containers. Managed PostgreSQL primary and standby, Redis cluster, queue and object storage sit across zones. A separate DR backup region holds snapshots." font-family="Hind, sans-serif" font-size="13">
+   <rect x="10" y="10" width="170" height="380" rx="14" fill="var(--saffl)"/>
+   <text x="24" y="40" font-family="Poppins" font-weight="700" fill="var(--ink)">Internet</text>
+   <g fill="var(--card)" stroke="var(--line)"><rect x="24" y="60" width="142" height="50" rx="10"/><rect x="24" y="124" width="142" height="50" rx="10"/><rect x="24" y="188" width="142" height="50" rx="10"/></g>
+   <g fill="var(--ink)"><text x="36" y="90">Pilgrim phones</text><text x="36" y="154">Staff phones</text><text x="36" y="218">Control room</text></g>
+   <rect x="24" y="270" width="142" height="100" rx="12" fill="#e3873a"/><text x="36" y="298" font-weight="700" fill="#2a1408">CDN + WAF</text><text x="36" y="318" fill="#2a1408">edge PoPs in India</text><text x="36" y="338" fill="#2a1408">TLS, bot rules</text>
+   <rect x="200" y="10" width="740" height="380" rx="14" fill="none" stroke="var(--muted)" stroke-dasharray="6 5"/>
+   <text x="214" y="36" font-family="Poppins" font-weight="700" fill="var(--ink)">Cloud region in India (MeitY-empanelled)</text>
+   <rect x="214" y="52" width="712" height="40" rx="10" fill="var(--card)" stroke="var(--line)"/><text x="230" y="77" fill="var(--ink)" font-weight="700">Load balancer + API gateway</text><text x="470" y="77" fill="var(--muted)">health checks, autoscaling on CPU and request rate</text>
+   <g>
+    <rect x="214" y="106" width="340" height="160" rx="12" fill="var(--soft)"/><text x="228" y="128" font-weight="700" fill="var(--ink)">Zone A</text>
+    <rect x="574" y="106" width="352" height="160" rx="12" fill="var(--soft)"/><text x="588" y="128" font-weight="700" fill="var(--ink)">Zone B</text>
+   </g>
+   <g fill="var(--card)" stroke="var(--line)">
+    <rect x="228" y="140" width="150" height="50" rx="9"/><rect x="390" y="140" width="150" height="50" rx="9"/><rect x="228" y="202" width="150" height="50" rx="9"/><rect x="390" y="202" width="150" height="50" rx="9"/>
+    <rect x="588" y="140" width="156" height="50" rx="9"/><rect x="756" y="140" width="156" height="50" rx="9"/><rect x="588" y="202" width="156" height="50" rx="9"/><rect x="756" y="202" width="156" height="50" rx="9"/>
+   </g>
+   <g fill="var(--ink)"><text x="240" y="170">API pods ×N</text><text x="402" y="170">Realtime pods ×N</text><text x="240" y="232">Workers ×N</text><text x="402" y="232">Bot + publisher</text>
+    <text x="600" y="170">API pods ×N</text><text x="768" y="170">Realtime pods ×N</text><text x="600" y="232">Workers ×N</text><text x="768" y="232">Bot + publisher</text></g>
+   <g fill="var(--bluel)" stroke="var(--blue)"><rect x="214" y="282" width="170" height="92" rx="10"/><rect x="396" y="282" width="170" height="92" rx="10"/><rect x="578" y="282" width="170" height="92" rx="10"/><rect x="760" y="282" width="166" height="92" rx="10"/></g>
+   <g fill="var(--ink)"><text x="226" y="306" font-weight="700">PostgreSQL</text><text x="226" y="326">primary (A) + standby (B)</text><text x="226" y="346">+ read replica, PITR</text>
+    <text x="408" y="306" font-weight="700">Redis cluster</text><text x="408" y="326">3 shards, replicas</text><text x="408" y="346">across zones</text>
+    <text x="590" y="306" font-weight="700">Queue</text><text x="590" y="326">at-least-once,</text><text x="590" y="346">dead-letter queue</text>
+    <text x="772" y="306" font-weight="700">Object storage</text><text x="772" y="326">photos (SSE-KMS)</text><text x="772" y="346">snapshot origin</text></g>
+   <rect x="960" y="10" width="130" height="380" rx="14" fill="var(--soft)"/>
+   <text x="972" y="36" font-family="Poppins" font-weight="700" fill="var(--ink)">DR region</text>
+   <text x="972" y="64" fill="var(--muted)">India, second</text><text x="972" y="82" fill="var(--muted)">region</text>
+   <rect x="972" y="104" width="106" height="64" rx="9" fill="var(--card)" stroke="var(--line)"/><text x="982" y="130" fill="var(--ink)">DB backups</text><text x="982" y="150" fill="var(--ink)">+ WAL ship</text>
+   <rect x="972" y="182" width="106" height="64" rx="9" fill="var(--card)" stroke="var(--line)"/><text x="982" y="208" fill="var(--ink)">Static PWA</text><text x="982" y="228" fill="var(--ink)">+ last snapshot</text>
+   <text x="972" y="290" fill="var(--muted)">RPO ≤ 5 min</text><text x="972" y="310" fill="var(--muted)">RTO ≤ 60 min</text>
+   <g stroke="var(--muted)" stroke-width="2" fill="none"><path d="M166 320 C 190 320, 190 72, 212 72"/><path d="M166 210 H 212"/></g>
+  </svg></div>
+  <figcaption>If the whole region fails, the CDN keeps serving the last snapshot and the PWA shell, so pilgrims still see recent (marked "last updated") status while the DR region comes up.</figcaption>
+ </figure>
+</div></section>
+
+<section class="band" id="security"><div class="wrap">
+ <h2>Security and privacy: anonymous pilgrims, accountable officials</h2>
+ <div class="grid2">
+  <div>
+   <h3 style="margin-top:6px">Identity and access</h3>
+   <ul>
+    <li><b>Pilgrims:</b> no account. The app creates a random device ID; writes carry it for rate limiting and for the family to check report status (with a per-report secret token).</li>
+    <li><b>Officials:</b> phone OTP login, device binding, short-lived JWT (15 min) with refresh token (12 h, one shift). Admin adds a second factor.</li>
+    <li><b>RBAC with scope:</b> a role assignment says <i>what</i> (parking_staff, police_volunteer, help_desk, medical, contractor, admin) and <i>where</i> (facility or zone) and <i>when</i> (shift window). A parking attendant can only change their own lot.</li>
+    <li><b>Every write is audited:</b> actor, device, old value, new value, time, source (staff app, admin override, bot).</li>
+   </ul>
+  </div>
+  <div>
+   <h3 style="margin-top:6px">Data protection (DPDP Act 2023)</h3>
+   <ul>
+    <li>Phone numbers encrypted at field level (AES-GCM, key in KMS); shown masked (<code>97XXX XXX44</code>). The wristband "Call" uses a masked-calling bridge, so the finder never sees the number.</li>
+    <li>Missing-person photos in private object storage, served only to desks and admin through short-lived signed URLs; deleted automatically after the case closes plus a retention window (proposed 30 days).</li>
+    <li>SOS location kept only for the alert's life and incident reporting.</li>
+    <li>Consent text on the report and wristband forms, in Hindi and English.</li>
+    <li>Logs kept 180 days in line with CERT-In's 2022 directions; no personal data in logs.</li>
+   </ul>
+  </div>
+ </div>
+ <h3>Abuse controls</h3>
+ <div class="tw"><table class="stack"><thead><tr><th>Threat</th><th>Control</th></tr></thead><tbody>
+  <tr><td>Fake SOS floods</td><td>Per-device and per-IP limits (for example 3 SOS per 10 min), cooldown with "help is coming" screen, desk can mark "false alarm"; repeat devices are deprioritised, never silently dropped</td></tr>
+  <tr><td>Complaint spam on one toilet</td><td>De-duplicate: same toilet + same issue within 20 min joins the open ticket and increments a counter</td></tr>
+  <tr><td>Forged QR stickers</td><td>QR payload is a signed short code (<code>ks.in/t/T042.sig</code>); app shows a warning on unknown signatures</td></tr>
+  <tr><td>Stolen staff phone</td><td>Remote session revoke from admin; device binding; shift-bound tokens expire</td></tr>
+  <tr><td>DDoS on snan days</td><td>CDN absorbs reads; WAF rate rules on write endpoints; origin only reachable from CDN and gateway</td></tr>
+ </tbody></table></div>
+</div></section>
+
+<section class="band alt" id="scale"><div class="wrap">
+ <h2>Scale and non-functional targets</h2>
+ <p class="lead">Planning assumptions, to be replaced with the Mela authority's footfall projections. They show the order of magnitude the design must handle on a peak snan day.</p>
+ <div class="tw"><table class="stack"><thead><tr><th>Quantity</th><th>Assumption</th><th>Resulting load</th><th>Handled by</th></tr></thead><tbody>
+  <tr><td>Active pilgrim phones at peak hour</td><td>about 20 lakh with the app open</td><td>about 1.3 lakh snapshot requests/s at a 15 s poll</td><td>CDN edges; origin sees a few requests/s</td></tr>
+  <tr><td>Staff status taps</td><td>about 3,000 field staff, one tap every 5 min</td><td>about 10 writes/s</td><td>One PostgreSQL primary, easily</td></tr>
+  <tr><td>Toilet complaints</td><td>a few lakh per peak day</td><td>tens of writes/s</td><td>API + queue to contractors</td></tr>
+  <tr><td>WhatsApp messages</td><td>about 10 lakh conversations per peak day</td><td>hundreds of messages/s</td><td>Queue with BSP rate limits and retries</td></tr>
+  <tr><td>SOS alerts</td><td>rare but critical</td><td>must not queue behind anything</td><td>Separate priority queue and dedicated pods</td></tr>
+ </tbody></table></div>
+ <h3>Requirement → design mapping</h3>
+ <div class="tw"><table class="stack"><thead><tr><th>NFR</th><th>Target</th><th>How the design meets it</th></tr></thead><tbody>
+  <tr><td>NF-1/2 No hardware, low cost</td><td>QR, phones, cloud only</td><td>Status by tap; printed signed QR; managed cloud services</td></tr>
+  <tr><td>NF-3 Scale</td><td>Peak snan days</td><td>CDN snapshot read path, stateless pods, load test at 3× assumption</td></tr>
+  <tr><td>NF-4 Low connectivity</td><td>Works on 2G/weak 4G</td><td>~30 KB snapshot, ETag 304s, offline map pack, queued writes, SMS fallback for SOS</td></tr>
+  <tr><td>NF-5 Language</td><td>Hindi first</td><td>All strings keyed in hi/en; master data stores both names</td></tr>
+  <tr><td>NF-6 Real-time</td><td>Status ≤ 15 s; SOS ≤ 5 s</td><td>Debounced publisher; WebSocket push to posts and desks; FCM backup</td></tr>
+  <tr><td>NF-7 Simplicity</td><td>One tap per update</td><td>Role home screens, large option cards, no forms for status</td></tr>
+  <tr><td>NF-8 Privacy</td><td>Masked numbers</td><td>Field encryption, masked calling, scoped photo access</td></tr>
+  <tr><td>NF-9 Location</td><td>GPS routing</td><td>PostGIS nearest search, self-hosted OSRM with a Haridwar extract</td></tr>
+  <tr><td>Availability</td><td>99.9% during the Mela</td><td>Two zones, managed failover, CDN serves stale on origin failure</td></tr>
+ </tbody></table></div>
+</div></section>
+
+<section class="band" id="stack"><div class="wrap">
+ <h2>Recommended technology stack</h2>
+ <p class="lead">Chosen for a small team shipping to a fixed date: mainstream, managed and easy to hire for. Alternatives are listed where the client may have a preference.</p>
+ <div class="tw"><table class="stack"><thead><tr><th>Layer</th><th>Choice</th><th>Alternative</th></tr></thead><tbody>
+  <tr><td>Pilgrim + staff app</td><td>TypeScript PWA (React or Preact, Vite, Workbox service worker)</td><td>Flutter for a fully native Android app</td></tr>
+  <tr><td>Android packaging</td><td>Capacitor wrapper with SQLite cache and offline map pack</td><td>Trusted Web Activity (lighter, fewer offline features)</td></tr>
+  <tr><td>Admin panel</td><td>React + map library (MapLibre GL)</td><td>Angular</td></tr>
+  <tr><td>Backend</td><td>Node.js (NestJS) modular monolith</td><td>Java Spring Boot</td></tr>
+  <tr><td>Database</td><td>PostgreSQL 16 + PostGIS (managed)</td><td>—</td></tr>
+  <tr><td>Cache / pub-sub</td><td>Redis (managed cluster)</td><td>—</td></tr>
+  <tr><td>Queue</td><td>Managed queue (SQS-style) or RabbitMQ</td><td>Kafka if event volume grows</td></tr>
+  <tr><td>Maps and routing</td><td>OpenStreetMap vector tiles + self-hosted OSRM (Haridwar extract)</td><td>MapmyIndia (Indian provider), Google Maps Platform</td></tr>
+  <tr><td>Messaging</td><td>FCM push; WhatsApp Business API via a BSP; DLT-registered SMS</td><td>—</td></tr>
+  <tr><td>Hosting</td><td>Kubernetes or managed containers on a MeitY-empanelled cloud, Indian region</td><td>NIC cloud (MeghRaj) if mandated</td></tr>
+  <tr><td>Observability</td><td>OpenTelemetry, Prometheus + Grafana, central logs, uptime probes per snan day</td><td>Vendor APM</td></tr>
+ </tbody></table></div>
+</div></section>
+
+<!-- ================= LLD ================= -->
+<section class="band alt" id="modules"><div class="wrap">
+ <h2>Modules and their responsibilities</h2>
+ <p class="lead">Each module owns its tables and publishes events; other modules never write its tables directly. This keeps the monolith splittable.</p>
+ <div class="tw"><table class="stack"><thead><tr><th>Module</th><th>Owns</th><th>Main operations</th><th>Publishes</th></tr></thead><tbody>
+  <tr><td><b>facility</b></td><td>zones, facilities, parking_status, ghat_crowd, status_events</td><td>Master data CRUD, status tap, override, stale sweep</td><td><code>parking.status.changed</code>, <code>ghat.crowd.changed</code></td></tr>
+  <tr><td><b>snapshot</b></td><td>snapshot versions (Redis + origin)</td><td>Debounced rebuild, version, gzip, upload</td><td><code>snapshot.published</code></td></tr>
+  <tr><td><b>complaint</b></td><td>complaints, contractors</td><td>Create from QR, de-duplicate, assign, resolve, SLA escalate</td><td><code>complaint.created</code>, <code>complaint.escalated</code>, <code>complaint.resolved</code></td></tr>
+  <tr><td><b>lostfound</b></td><td>missing_reports, sightings, wristbands</td><td>Report, broadcast, mark found, notify family, wristband issue and scan</td><td><code>missing.reported</code>, <code>missing.found</code></td></tr>
+  <tr><td><b>sos</b></td><td>sos_alerts, dispatches, posts</td><td>Receive, route to nearest post, acknowledge, dispatch, escalate</td><td><code>sos.raised</code>, <code>sos.escalated</code>, <code>sos.closed</code></td></tr>
+  <tr><td><b>notice</b></td><td>notices, diversions, meeting_points</td><td>Publish notice, emergency broadcast, diversion toggle, share link</td><td><code>notice.published</code>, <code>diversion.changed</code></td></tr>
+  <tr><td><b>notifier</b></td><td>outbound_messages</td><td>Fan-out to FCM, WhatsApp and SMS with templates and retries</td><td><code>message.delivered</code>, <code>message.failed</code></td></tr>
+  <tr><td><b>bot</b></td><td>bot_sessions (Redis)</td><td>Webhook, menu state machine, nearest answers</td><td>—</td></tr>
+  <tr><td><b>identity</b></td><td>users, role_assignments, devices, sessions</td><td>OTP, JWT, shift scopes, revoke</td><td><code>session.revoked</code></td></tr>
+  <tr><td><b>geo</b></td><td>OSRM, PostGIS helpers</td><td>Nearest-N, route, walking time matrix</td><td>—</td></tr>
+ </tbody></table></div>
+</div></section>
+
+<section class="band" id="data"><div class="wrap">
+ <h2>Data model</h2>
+ <p class="lead">PostgreSQL schema, simplified. <span style="color:var(--saffd);font-weight:700">Orange</span> = primary key, <span style="color:var(--blue);font-weight:700">blue</span> = reference to another table. Status per vehicle type is its own row, so "no two-wheeler parking" is a first-class state, as in the demo.</p>
+ <figure><div class="dia">
+  <svg viewBox="0 0 1100 300" role="img" aria-label="Entity relationships: zone contains facilities; a facility has parking status rows per vehicle, a ghat crowd row, status events, complaints for toilets, and is referenced by missing reports, SOS alerts and meeting points; users get role assignments scoped to facilities or zones." font-family="Hind, sans-serif" font-size="13.5">
+   <g fill="var(--card)" stroke="var(--line)" stroke-width="1.5">
+    <rect x="20" y="120" width="120" height="44" rx="10"/>
+    <rect x="200" y="120" width="150" height="44" rx="10" fill="var(--saffl)" stroke="var(--saff)"/>
+    <rect x="430" y="20" width="160" height="40" rx="10"/><rect x="430" y="72" width="160" height="40" rx="10"/><rect x="430" y="124" width="160" height="40" rx="10"/><rect x="430" y="176" width="160" height="40" rx="10"/><rect x="430" y="228" width="160" height="40" rx="10"/>
+    <rect x="680" y="20" width="160" height="40" rx="10"/><rect x="680" y="72" width="160" height="40" rx="10"/><rect x="680" y="124" width="160" height="40" rx="10"/>
+    <rect x="680" y="196" width="160" height="40" rx="10"/><rect x="920" y="196" width="160" height="40" rx="10"/><rect x="920" y="124" width="160" height="40" rx="10"/><rect x="920" y="20" width="160" height="40" rx="10"/>
+   </g>
+   <g fill="var(--ink)" font-weight="600">
+    <text x="80" y="147" text-anchor="middle">zone</text><text x="275" y="147" text-anchor="middle">facility</text>
+    <text x="510" y="45" text-anchor="middle">parking_status</text><text x="510" y="97" text-anchor="middle">ghat_crowd</text><text x="510" y="149" text-anchor="middle">status_event</text><text x="510" y="201" text-anchor="middle">complaint</text><text x="510" y="253" text-anchor="middle">meeting_point</text>
+    <text x="760" y="45" text-anchor="middle">missing_report</text><text x="760" y="97" text-anchor="middle">sos_alert</text><text x="760" y="149" text-anchor="middle">notice</text>
+    <text x="760" y="221" text-anchor="middle">user</text><text x="1000" y="221" text-anchor="middle">role_assignment</text><text x="1000" y="149" text-anchor="middle">dispatch</text><text x="1000" y="45" text-anchor="middle">wristband</text>
+   </g>
+   <g stroke="var(--muted)" stroke-width="1.8" fill="none">
+    <path d="M140 142H198"/><path d="M350 136 C 390 136, 390 40, 428 40"/><path d="M350 140 C 395 140, 395 92, 428 92"/><path d="M350 144H428"/><path d="M350 148 C 395 148, 395 196, 428 196"/><path d="M350 152 C 390 152, 390 248, 428 248"/>
+    <path d="M350 130 C 620 0, 640 40, 678 40"/><path d="M590 92 H 640 C 660 92, 660 92, 678 92"/><path d="M840 92 C 880 92, 880 144, 918 144"/><path d="M840 216H918"/><path d="M918 210 C 600 300, 420 300, 350 160" stroke-dasharray="5 4"/><path d="M840 40H918" stroke-dasharray="5 4"/>
+   </g>
+   <g font-size="12" fill="var(--muted)">
+    <text x="146" y="134">1 : n</text><text x="360" y="32">1 : n per vehicle</text><text x="600" y="16">last seen at</text><text x="604" y="86">nearest post</text><text x="854" y="136">1 : n</text><text x="852" y="208">1 : n</text><text x="560" y="294">scoped to facility or zone</text><text x="848" y="32">found via scan</text>
+   </g>
+  </svg></div>
+  <figcaption>Relationships between the main tables. Notices relate to zones loosely (nullable zone for Mela-wide notices).</figcaption>
+ </figure>
+ <div class="ents" id="ents"></div>
+ <h3>Redis keys</h3>
+ <div class="tw"><table class="stack"><thead><tr><th>Key</th><th>Type</th><th>Purpose</th><th>TTL</th></tr></thead><tbody>
+  <tr><td><code>st:parking:{lotId}</code></td><td>hash vehicle → status|at|by</td><td>Live parking status</td><td>none</td></tr>
+  <tr><td><code>st:ghat:{ghatId}</code></td><td>hash</td><td>Live crowd level</td><td>none</td></tr>
+  <tr><td><code>snap:version</code> / <code>snap:body</code></td><td>int / gzip bytes</td><td>Current snapshot</td><td>none</td></tr>
+  <tr><td><code>snap:dirty</code></td><td>flag</td><td>Debounce marker for the publisher</td><td>2 s</td></tr>
+  <tr><td><code>rl:{deviceId}:{action}</code></td><td>counter</td><td>Rate limits (SOS, complaint, report)</td><td>window</td></tr>
+  <tr><td><code>bot:{waId}</code></td><td>hash</td><td>WhatsApp menu state and language</td><td>30 min</td></tr>
+  <tr><td><code>idem:{key}</code></td><td>string (response)</td><td>Idempotent retries from staff phones</td><td>24 h</td></tr>
+  <tr><td>channel <code>ev.*</code></td><td>pub/sub</td><td>Fan-out to realtime pods and publisher</td><td>—</td></tr>
+ </tbody></table></div>
+</div></section>
+
+<section class="band alt" id="api"><div class="wrap">
+ <h2>API contracts</h2>
+ <p class="lead">REST over HTTPS, JSON, versioned under <code>/v1</code>. Writes accept an <code>Idempotency-Key</code> header. Errors use <code>{"error":{"code","message_hi","message_en"}}</code>.</p>
+ <h3>Public (pilgrim, anonymous with device ID)</h3>
+ <div class="tw"><table class="stack"><thead><tr><th>Method</th><th>Path</th><th>Purpose</th><th>Cache / limit</th></tr></thead><tbody id="apiPub"></tbody></table></div>
+ <h3>Staff and contractor (JWT, scoped)</h3>
+ <div class="tw"><table class="stack"><thead><tr><th>Method</th><th>Path</th><th>Purpose</th><th>Who</th></tr></thead><tbody id="apiStaff"></tbody></table></div>
+ <h3>Admin and integration</h3>
+ <div class="tw"><table class="stack"><thead><tr><th>Method</th><th>Path</th><th>Purpose</th><th>Who</th></tr></thead><tbody id="apiAdmin"></tbody></table></div>
+ <div class="grid2">
+  <div><h3>Staff tap: request</h3>
+   <div class="code"><button type="button" data-copy="c1">Copy</button><pre id="c1">POST /v1/staff/parking/rodi/status
+Authorization: Bearer &lt;jwt&gt;
+Idempotency-Key: 7f3c1e2a-tap-0657
+
+{
+  "vehicle": "bike",        // car | bus | bike | all
+  "status": "nopark",       // empty | filling | full | nopark
+  "client_time": "2027-01-14T06:57:03+05:30"
+}
+
+→ 200 { "lot": "rodi", "vehicle": "bike", "status": "nopark",
+        "lot_status": "full", "at": "06:57", "version": 4812 }</pre></div></div>
+  <div><h3>Snapshot: response body</h3>
+   <div class="code"><button type="button" data-copy="c2">Copy</button><pre id="c2">GET /v1/snapshot   (ETag: "4812")
+
+{
+  "v": 4812, "at": "2027-01-14T06:57:05+05:30",
+  "parking": [{ "id": "rodi", "lot": "full",
+      "veh": { "car": "full", "bus": "nopark", "bike": "nopark" },
+      "fill": 100, "at": "06:57", "stale": false }],
+  "ghats":   [{ "id": "hkp", "crowd": "high", "at": "06:53",
+                "suggest": "vishnu" }],
+  "toilets": [{ "id": "T-042", "open_issues": 1 }],
+  "notices": [{ "id": 3, "type": "diversion", "sev": "info" }],
+  "diversions": [{ "id": "laltarao", "open": false }]
+}</pre></div></div>
+ </div>
+</div></section>
+
+<section class="band" id="events"><div class="wrap">
+ <h2>Events and realtime channels</h2>
+ <p class="lead">Every state change emits one event with a common envelope. The publisher, realtime gateway, notifier and reports consume them; handlers are idempotent on <code>event_id</code>.</p>
+ <div class="grid2">
+  <div class="code"><button type="button" data-copy="c3">Copy</button><pre id="c3">{
+  "event_id": "01JH8X2K7QW0R5",      // ULID
+  "type": "sos.raised",
+  "occurred_at": "2027-01-14T06:53:10+05:30",
+  "actor": { "kind": "device", "id": "d_9a1…" },
+  "zone": "hkp",
+  "data": { "sos_id": 2, "lat": 29.9561, "lng": 78.1702,
+            "accuracy_m": 18, "nearest_post": "med3" }
+}</pre></div>
+  <div class="tw" style="margin-top:12px"><table class="stack"><thead><tr><th>Realtime channel</th><th>Subscribers</th><th>Receives</th></tr></thead><tbody>
+   <tr><td><code>admin</code></td><td>Control room</td><td>All alerts, KPI deltas, map updates</td></tr>
+   <tr><td><code>desk.{deskId}</code></td><td>Help desk screens</td><td>missing.reported, missing.found, wristband scans</td></tr>
+   <tr><td><code>post.{postId}</code></td><td>Medical posts</td><td>sos.raised, sos.escalated</td></tr>
+   <tr><td><code>contractor.{id}</code></td><td>Sanitation teams</td><td>complaint.created, complaint.escalated</td></tr>
+   <tr><td><code>zone.{zoneId}</code></td><td>Police in a zone</td><td>ghat.crowd.changed, emergency notices</td></tr>
+  </tbody></table></div>
+ </div>
+</div></section>
+
+<section class="band alt" id="workflows"><div class="wrap">
+ <h2>Workflows</h2>
+ <p class="lead">Pick a workflow to see the steps as the user experiences them and the sequence of calls behind them. Timings are targets.</p>
+ <div class="wtabs" role="tablist" id="wtabs"></div>
+ <div id="wbody"></div>
+</div></section>
+
+<section class="band" id="states"><div class="wrap">
+ <h2>State machines</h2>
+ <p class="lead">Each record that people act on moves through explicit states. Transitions are only allowed along these arrows and each one writes an audit row.</p>
+ <div id="sms"></div>
+</div></section>
+
+<section class="band alt" id="algo"><div class="wrap">
+ <h2>Core algorithms</h2>
+ <div class="grid2">
+  <div class="card"><h4>Lot status from vehicle statuses</h4>
+   <p>For each lot, ignore vehicle types marked <code>nopark</code>. If none are left, the lot is <b>closed</b>. If any remaining type is <b>empty</b>, the lot is empty; else if any is <b>filling</b>, it is filling; else it is <b>full</b>. The pilgrim list always shows the status of the vehicle they selected, not the lot total.</p></div>
+  <div class="card"><h4>Stale status</h4>
+   <p>A status not confirmed for 30 minutes (configurable per facility type) is marked <code>stale</code> in the snapshot and shown greyed with "last updated 06:20". The staff app nudges the attendant at 25 minutes. Admin sees a stale count per zone.</p></div>
+  <div class="card"><h4>Nearest empty parking</h4>
+   <p>PostGIS K-nearest on lots that accept the vehicle and are <code>empty</code>, take the top 5, then rank by driving time from OSRM's table API. If the pilgrim's chosen lot is full, the route sheet offers the first result.</p></div>
+  <div class="card"><h4>Less crowded ghat suggestion</h4>
+   <p>When a ghat is <b>high</b>, score other ghats: <code>score = walk_minutes + 15 × crowd_weight</code> with weights low 0, medium 1, high excluded. The lowest score is the suggestion; ties go to the ghat downstream along the planned crowd flow.</p></div>
+  <div class="card"><h4>SOS routing</h4>
+   <p>Find the nearest staffed medical post or help desk by walking time. Push over WebSocket and FCM at once. No acknowledgement in 60 s → send to the next nearest post and the control room. A second escalation at 120 s pages the zone police.</p></div>
+  <div class="card"><h4>Complaint de-duplication and SLA</h4>
+   <p>A new complaint with the same toilet and issue as an open ticket from the last 20 minutes joins that ticket (count + 1). Ticket SLA 30 minutes; at breach it escalates to the zone sanitation supervisor and shows red on the admin panel.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="offline"><div class="wrap">
+ <h2>Offline and weak-network behaviour</h2>
+ <div class="grid2">
+  <div>
+   <h3 style="margin-top:6px">What is stored on the phone</h3>
+   <ul>
+    <li>App shell and translations (service worker, cache-first).</li>
+    <li>Facility master data (names, coordinates, QR codes), versioned; refreshed when the snapshot says the master version changed.</li>
+    <li>The last snapshot, with its time shown on every status chip.</li>
+    <li>Android only: Haridwar offline map pack (vector tiles, about 40–60 MB, downloaded on Wi-Fi or first launch) and a small routing graph for walking directions.</li>
+   </ul>
+  </div>
+  <div>
+   <h3 style="margin-top:6px">What happens to writes</h3>
+   <ul>
+    <li>Staff taps and complaints go to an outbox (IndexedDB / SQLite) with an idempotency key, retried with backoff when the network returns. The button shows "saved, sending…".</li>
+    <li>Missing-person reports are kept as drafts and sent when online; the family is told it is pending.</li>
+    <li><b>SOS never waits:</b> if the API call fails within 5 s, the Android app offers an SMS to the SOS short code with coordinates, and always shows 112 as a tap-to-call number.</li>
+   </ul>
+  </div>
+ </div>
+</div></section>
+
+<section class="band alt" id="ux"><div class="wrap">
+ <h2>Screens and UI system</h2>
+ <p class="lead">One app, five role home screens. The visual system is the one used in the clickable demo: saffron and brown on cream, with fixed status colours that mean the same thing everywhere.</p>
+ <figure><div class="dia">
+  <svg viewBox="0 0 1100 330" role="img" aria-label="Screen map: QR or app opens language choice then the pilgrim home, which links to parking, ghats, toilets, lost and found, SOS, notices and the unified map; staff roles open their own home screens; admin uses the desktop control panel." font-family="Hind, sans-serif" font-size="13.5">
+   <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7d5c46"/></marker></defs>
+   <g fill="#3d1f0f"><rect x="10" y="40" width="130" height="50" rx="12"/><rect x="180" y="40" width="130" height="50" rx="12"/><rect x="350" y="40" width="130" height="50" rx="12" fill="#e3873a"/></g>
+   <g fill="#fff" font-weight="700"><text x="75" y="70" text-anchor="middle">Scan QR / open</text><text x="245" y="70" text-anchor="middle">Choose हिंदी / EN</text><text x="415" y="70" text-anchor="middle" fill="#2a1408">Pilgrim home</text></g>
+   <g fill="var(--card)" stroke="var(--line)" stroke-width="1.5">
+    <rect x="540" y="10" width="140" height="40" rx="10"/><rect x="540" y="58" width="140" height="40" rx="10"/><rect x="540" y="106" width="140" height="40" rx="10"/><rect x="700" y="10" width="160" height="40" rx="10"/><rect x="700" y="58" width="160" height="40" rx="10"/><rect x="700" y="106" width="160" height="40" rx="10"/><rect x="880" y="10" width="200" height="40" rx="10"/><rect x="880" y="58" width="200" height="40" rx="10"/><rect x="880" y="106" width="200" height="40" rx="10"/>
+   </g>
+   <g fill="var(--ink)"><text x="552" y="35">Parking (per vehicle)</text><text x="552" y="83">Ghat crowd</text><text x="552" y="131">Toilets + QR complaint</text><text x="712" y="35">Lost &amp; found report</text><text x="712" y="83">QR wristband</text><text x="712" y="131">SOS + meeting point</text><text x="892" y="35">Notices &amp; diversions</text><text x="892" y="83">All-on-one map</text><text x="892" y="131">Route sheet → navigation</text></g>
+   <g stroke="#7d5c46" stroke-width="2" fill="none"><path d="M140 65H176" marker-end="url(#a3)"/><path d="M310 65H346" marker-end="url(#a3)"/><path d="M480 65 C 510 65, 510 30, 536 30" marker-end="url(#a3)"/><path d="M480 65 C 510 65, 510 78, 536 78" marker-end="url(#a3)"/><path d="M480 65 C 510 65, 510 126, 536 126" marker-end="url(#a3)"/></g>
+   <text x="10" y="200" font-family="Poppins" font-weight="700" fill="var(--ink)">Staff (OTP login → role home)</text>
+   <g fill="var(--greenl)" stroke="var(--green)"><rect x="10" y="214" width="200" height="56" rx="12"/></g><g fill="var(--bluel)" stroke="var(--blue)"><rect x="226" y="214" width="200" height="56" rx="12"/></g><g fill="var(--saffl)" stroke="var(--saff)"><rect x="442" y="214" width="200" height="56" rx="12"/></g><g fill="var(--redl)" stroke="var(--red)"><rect x="658" y="214" width="200" height="56" rx="12"/></g><g fill="var(--card)" stroke="var(--line)"><rect x="874" y="214" width="206" height="56" rx="12"/></g>
+   <g fill="var(--ink)"><text x="22" y="238" font-weight="700">Parking staff</text><text x="22" y="258">vehicle → status card</text><text x="238" y="238" font-weight="700">Police / volunteer</text><text x="238" y="258">ghat → crowd card</text><text x="454" y="238" font-weight="700">Help desk</text><text x="454" y="258">cases • scan wristband</text><text x="670" y="238" font-weight="700">Medical post</text><text x="670" y="258">SOS list → send team</text><text x="886" y="238" font-weight="700">Admin (desktop)</text><text x="886" y="258">KPIs • alerts • notices</text></g>
+   <text x="10" y="310" fill="var(--muted)" font-size="13">Every staff screen follows the same pattern: pick the thing (lot, ghat, case), see its current state, tap one large option card.</text>
+  </svg></div>
+  <figcaption>Navigation map of the pilgrim and staff apps. The bottom bar on pilgrim screens is Home, Map, SOS, Notices, Help.</figcaption>
+ </figure>
+ <h3>Status colours (same meaning on every screen and channel)</h3>
+ <div class="sw">
+  <div><i style="background:#3e6e4e"></i>Empty • Low crowd • Resolved</div>
+  <div><i style="background:#e2b04a"></i>Filling • Medium crowd</div>
+  <div><i style="background:#b5482f"></i>Full • High crowd • SOS</div>
+  <div><i style="background:#6e5f55"></i>No parking for this vehicle • Closed</div>
+  <div><i style="background:#2f6690"></i>Searching • Dispatched • Info</div>
+  <div><i style="background:#e3873a"></i>Brand action (saffron)</div>
+ </div>
+ <div class="grid3" style="margin-top:16px">
+  <div class="card"><h4>Type</h4><p>Hind for Devanagari and body text, Poppins for headings and numbers. Minimum 15 px body on phones; staff option labels 16–17 px bold.</p></div>
+  <div class="card"><h4>Touch targets</h4><p>All taps at least 48 px high; staff option cards 64 px+, with icon, label, one-line hint and a check mark. Unselected options stay fully readable.</p></div>
+  <div class="card"><h4>Words</h4><p>Hindi first, short verbs ("रास्ता देखें", "टीम भेजें"). Status is never colour-only: every chip carries its word.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="ops"><div class="wrap">
+ <h2>Operations: monitoring, testing and rollout</h2>
+ <div class="grid3">
+  <div class="card"><h4>Monitor</h4><p>Golden signals per module; snapshot age at the edge (alert if &gt; 60 s); SOS time-to-acknowledge (alert at 60 s); stale-status count per zone; WhatsApp and SMS delivery failure rate; queue depth.</p></div>
+  <div class="card"><h4>Test</h4><p>Unit and contract tests per module; load test the read path at 3× the planning peak and the write path at 10×; chaos test zone failure; field rehearsal with real staff on a non-snan day.</p></div>
+  <div class="card"><h4>Run</h4><p>Code freeze 72 h before each major snan date; on-call roster in the control room; runbooks for region failover, WhatsApp outage (switch to SMS) and mass emergency notice.</p></div>
+ </div>
+ <h3>Rollout plan</h3>
+ <div class="steps" id="roll"></div>
+</div></section>
+
+<section class="band alt" id="decisions"><div class="wrap">
+ <h2>Open decisions and recommendations</h2>
+ <p class="lead">These come from the open questions in the requirements. Each has a recommended answer so the build can start; the client confirms or changes them.</p>
+ <div class="tw"><table class="stack"><thead><tr><th>Question</th><th>Recommendation</th><th>Owner</th></tr></thead><tbody id="dec"></tbody></table></div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p><b>Kumbh Suvidha • HLD &amp; LLD v1.0 (draft).</b> Derived from REQUIREMENTS.md (concept video) and the <a href="/demo/kumbh_suvidha/" style="color:#fff">clickable demo</a>. Load figures in the scale section are planning assumptions, not projections. Facility names and coordinates in examples are illustrative.</p>
+</div></footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+
+/* ---------- entities ---------- */
+const ENTS=[
+ ['facility','master data',[['id','text','pk'],['type','enum'],['code','text  T-042'],['name_hi / name_en','text'],['geom','point 4326'],['zone_id','→ zone','fk'],['attrs','jsonb'],['qr_code','signed text'],['active','bool']]],
+ ['parking_status','live, 1 row per vehicle',[['lot_id','→ facility','pk'],['vehicle','car|bus|bike','pk'],['status','empty|filling|full|nopark'],['updated_by','→ user','fk'],['updated_at','timestamptz']]],
+ ['ghat_crowd','live',[['ghat_id','→ facility','pk'],['level','low|medium|high'],['updated_by','→ user','fk'],['updated_at','timestamptz']]],
+ ['status_event','append-only, daily partitions',[['id','bigserial','pk'],['facility_id','→ facility','fk'],['vehicle','nullable'],['old / new','text'],['actor_id','→ user','fk'],['source','staff|admin|system'],['at','timestamptz']]],
+ ['complaint','toilet tickets',[['id','uuid','pk'],['ticket_no','int  #1287'],['toilet_id','→ facility','fk'],['issue','dirty|water|light|broken'],['dup_count','int'],['state','enum'],['contractor_id','→ contractor','fk'],['sla_due_at','timestamptz'],['created_at / resolved_at','timestamptz']]],
+ ['missing_report','lost & found case',[['id','uuid','pk'],['case_no','int'],['name, age, gender','text/int'],['clothing','text'],['photo_key','object key'],['last_seen_id','→ facility','fk'],['reporter_phone','enc bytes'],['status_token','hash'],['state','enum'],['found_desk_id','→ facility','fk']]],
+ ['wristband','QR band',[['qr_id','text','pk'],['label','text (optional)'],['family_phone','enc bytes'],['issued_desk_id','→ facility','fk'],['expires_at','timestamptz']]],
+ ['sos_alert','emergency',[['id','bigserial','pk'],['geom','point'],['accuracy_m','int'],['device_id','text'],['state','enum'],['post_id','→ facility','fk'],['created / ack / closed','timestamptz']]],
+ ['dispatch','team sent',[['id','bigserial','pk'],['sos_id','→ sos_alert','fk'],['team','text'],['eta_min','int'],['at','timestamptz']]],
+ ['notice','notices & alerts',[['id','serial','pk'],['type','diversion|snan|weather|emergency'],['title/body hi+en','text'],['zone_id','→ zone, null','fk'],['severity','info|warn|critical'],['valid_from / to','timestamptz']]],
+ ['meeting_point','family meeting place',[['id','uuid','pk'],['family_code','text'],['facility_id','→ facility','fk'],['label','text'],['share_token','text']]],
+ ['user & role_assignment','officials',[['user.id','uuid','pk'],['user.phone','enc bytes'],['role','enum'],['facility_id / zone_id','scope','fk'],['shift_from / to','timestamptz'],['device_id','bound device']]]
+];
+$('ents').innerHTML=ENTS.map(([n,s,f])=>`<div class="ent"><h4>${esc(n)}<small>${esc(s)}</small></h4><ul>${f.map(([a,b,k])=>`<li class="${k||''}"><span>${esc(a)}</span><i>${esc(b)}</i></li>`).join('')}</ul></div>`).join('');
+
+/* ---------- APIs ---------- */
+const row=([m,p,d,x])=>`<tr><td><span class="m ${m.toLowerCase()}">${m}</span></td><td><code>${esc(p)}</code></td><td>${esc(d)}</td><td>${esc(x)}</td></tr>`;
+$('apiPub').innerHTML=[
+ ['GET','/v1/snapshot','All live status: parking per vehicle, ghats, toilet issues, notices, diversions','CDN 5 s, ETag'],
+ ['GET','/v1/facilities?type=&near=lat,lng','Master data and nearest facilities','CDN 1 h'],
+ ['GET','/v1/route?from=&to=&mode=foot|car','Route polyline, distance, minutes (OSRM)','CDN 10 min by rounded points'],
+ ['POST','/v1/complaints','Toilet complaint from QR (toilet_id, issue, optional photo)','5 per device per hour'],
+ ['POST','/v1/missing-reports','Family files a report (photo upload URL returned)','3 per device per day'],
+ ['GET','/v1/missing-reports/{id}?token=','Family checks status','token-bound'],
+ ['POST','/v1/sos','SOS with location and accuracy','3 per 10 min, priority lane'],
+ ['POST','/v1/meeting-points','Create meeting point, returns WhatsApp share link','10 per day'],
+ ['GET','/v1/wristbands/{qrId}','Masked family number for a scanned band','30 per device per hour'],
+ ['POST','/v1/wristbands/{qrId}/call','Start a masked call between finder and family','5 per band per hour']
+].map(row).join('');
+$('apiStaff').innerHTML=[
+ ['POST','/v1/auth/otp','Request OTP for a registered official','all staff'],
+ ['POST','/v1/auth/verify','Verify OTP, bind device, get JWT + refresh','all staff'],
+ ['POST','/v1/staff/parking/{lotId}/status','Set status for one vehicle type or all','parking_staff (own lot)'],
+ ['POST','/v1/staff/ghats/{ghatId}/crowd','Set low / medium / high','police_volunteer (zone)'],
+ ['GET','/v1/staff/desk/cases?state=searching','Open missing-person cases','help_desk'],
+ ['POST','/v1/staff/cases/{id}/found','Mark found at this desk, notify family','help_desk'],
+ ['POST','/v1/staff/wristbands','Issue a band and link a family phone','help_desk'],
+ ['GET','/v1/staff/sos?post=','SOS alerts for this post','medical'],
+ ['POST','/v1/staff/sos/{id}/ack','Acknowledge an alert','medical'],
+ ['POST','/v1/staff/sos/{id}/dispatch','Send a team (team, eta)','medical'],
+ ['PATCH','/v1/contractor/complaints/{id}','Start or resolve a ticket (photo proof optional)','contractor'],
+ ['WS','/v1/live','Subscribe to channels allowed by role','all officials']
+].map(row).join('');
+$('apiAdmin').innerHTML=[
+ ['GET','/v1/admin/kpis','KPI cards and per-zone counts','admin'],
+ ['PUT','/v1/admin/parking/{lotId}','Override any lot (audited as admin)','admin'],
+ ['POST','/v1/admin/notices','Publish notice; severity critical = push to all','admin'],
+ ['PATCH','/v1/admin/diversions/{id}','Open or close a road','admin, traffic police'],
+ ['POST','/v1/admin/facilities','Create or edit master data, generate QR','admin'],
+ ['GET','/v1/admin/qr/{facilityId}.pdf','Printable QR poster or sticker sheet','admin'],
+ ['GET','/v1/admin/reports/{type}?from=&to=','Daily reports (complaints, cases, SOS times)','admin'],
+ ['POST','/webhooks/whatsapp','Incoming WhatsApp messages from the BSP','BSP (signed)'],
+ ['POST','/webhooks/sms','Incoming SOS SMS from the short code','SMS gateway (signed)']
+].map(row).join('');
+
+/* ---------- sequence diagrams ---------- */
+function seq(title,actors,steps){
+ const n=actors.length,cw=Math.max(140,Math.min(200,1180/n)),W=cw*n,X=i=>cw*i+cw/2,rh=44,top=64,H=top+steps.length*rh+24;
+ const idx=k=>actors.findIndex(a=>a[0]===k);
+ let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}" font-family="Hind, sans-serif" font-size="13"><defs><marker id="sq${title.length}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>`;
+ const mk=`url(#sq${title.length})`;
+ actors.forEach(([k,l,c],i)=>{const x=X(i);s+=`<line x1="${x}" y1="44" x2="${x}" y2="${H-8}" stroke="var(--line)" stroke-width="2" stroke-dasharray="4 5"/><rect x="${x-cw/2+8}" y="6" width="${cw-16}" height="38" rx="10" fill="${c||'var(--card)'}" stroke="var(--line)"/><text x="${x}" y="30" text-anchor="middle" font-weight="700" fill="var(--ink)" font-family="Poppins, sans-serif" font-size="12.5">${esc(l)}</text>`;});
+ steps.forEach(([a,b,l,k],j)=>{const y=top+j*rh+14,i=idx(a),o=idx(b),col=k==='hot'?'var(--saffd)':k==='alert'?'var(--red)':'var(--ink)';
+  if(i===o){const x=X(i);s+=`<g style="color:${col}"><path d="M${x} ${y-6} h26 v14 h-24" fill="none" stroke="currentColor" stroke-width="1.8" marker-end="${mk}"/></g><text x="${x+32}" y="${y+4}" fill="${col}">${esc(l)}</text>`;return;}
+  const x1=X(i),x2=X(o),dir=x2>x1?1:-1;
+  s+=`<g style="color:${col}"><line x1="${x1}" y1="${y}" x2="${x2-dir*4}" y2="${y}" stroke="currentColor" stroke-width="${k==='hot'||k==='alert'?2.6:1.8}" ${k==='r'?'stroke-dasharray="6 4"':''} marker-end="${mk}"/></g><text x="${(x1+x2)/2}" y="${y-7}" text-anchor="middle" fill="${k==='r'?'var(--muted)':col}" ${k==='hot'||k==='alert'?'font-weight="700"':''}>${esc(l)}</text>`;});
+ return s+'</svg>';
+}
+const C={st:'var(--greenl)',pg:'var(--bluel)',al:'var(--redl)',pi:'var(--saffl)'};
+const WF=[
+ {id:'parking',name:'Parking status update',goal:'An attendant marks two-wheelers "No parking" at Rodi Belwala; pilgrims choosing Two-wheeler see it within about 15 seconds and get the nearest lot with space.',
+  steps:['Attendant opens the staff app (already logged in for the shift) on their lot.','Picks the vehicle type (or All vehicles), then taps one option card: Empty, Filling, Full or No parking.','The phone sends the tap with an idempotency key; if the network drops it waits in the outbox and retries.','The server checks the role and lot scope, saves the row and an audit event, updates Redis and recomputes the lot total.','The publisher folds all taps from the last 2 seconds into a new snapshot version.','Pilgrim phones polling every 15 s get the new snapshot from the CDN; the admin map updates live.'],
+  actors:[['s','Staff app',C.st],['g','API gateway'],['f','Status module'],['d','PostgreSQL',C.pg],['r','Redis',C.pg],['p','Publisher'],['c','CDN',C.pi],['u','Pilgrim app',C.pi]],
+  seq:[['s','g','POST status {bike, nopark}'],['g','f','JWT ok, scope = rodi'],['f','d','upsert + status_event'],['f','r','HSET + PUBLISH ev.parking'],['f','s','200 lot_status, v','r'],['r','p','event → mark dirty'],['p','p','debounce 2 s, build v+1'],['p','c','upload snapshot.json','hot'],['u','c','GET /snapshot If-None-Match','hot'],['c','u','200 new body (v+1)','r']]},
+ {id:'find',name:'Pilgrim finds parking',goal:'A pilgrim driving a car scans the parking QR, filters by Car and is routed to the nearest lot with space.',
+  steps:['Pilgrim scans a QR on the approach road; the PWA opens in Hindi with no install.','Chooses Car. The list sorts lots by distance and shows each lot\'s status for cars only.','Taps a lot. If it is full, the sheet warns and suggests the nearest empty lot.','The route sheet shows a real map with the driving route, distance and time, plus "Open in Google Maps".','Start navigation gives turn-by-turn guidance (in-app, or the phone\'s maps app).'],
+  actors:[['u','Pilgrim app',C.pi],['c','CDN',C.pi],['g','API gateway'],['o','Geo / OSRM']],
+  seq:[['u','c','GET app shell + facilities'],['u','c','GET /snapshot'],['u','u','filter vehicle = car, sort'],['u','g','GET /route?mode=car'],['g','o','route(from, lot)'],['o','u','polyline, 4.0 km, 6 min','r'],['u','u','draw map, start navigation']]},
+ {id:'toilet',name:'Toilet complaint by QR',goal:'A pilgrim reports "No water" at T-042; the contractor gets the ticket and the admin panel shows it in real time.',
+  steps:['Pilgrim scans the QR sticker on the toilet door; the complaint form opens with the toilet ID filled in.','Taps the problem (Dirty, No water, No light, Broken) and optionally adds a photo.','Server de-duplicates against open tickets for the same toilet and issue (last 20 min).','A ticket number is shown to the pilgrim (#1287).','The contractor for that zone gets a push and WhatsApp message; admin sees a "New" alert.','The contractor marks it resolved; if 30 minutes pass first, it escalates to the supervisor.'],
+  actors:[['u','Pilgrim app',C.pi],['g','API gateway'],['m','Complaint module'],['d','PostgreSQL',C.pg],['n','Notifier'],['k','Contractor',C.st],['a','Admin panel']],
+  seq:[['u','g','POST /complaints {T-042, water}'],['g','m','rate limit ok'],['m','d','find open dup → none; insert'],['m','u','201 ticket #1287','r'],['m','n','complaint.created'],['n','k','push + WhatsApp','hot'],['m','a','WS alert "New"','hot'],['k','g','PATCH resolved'],['m','a','WS resolved','r']]},
+ {id:'lost',name:'Lost & found',goal:'A family reports Kamla Devi missing; every help desk sees the case at once; when she is found the family is told where to come.',
+  steps:['Family fills a short report: photo, name, age, clothing, last seen place, their phone.','The report is saved; the photo uploads straight to private storage through a signed URL.','Every help desk screen and the admin panel receive the case within seconds.','A desk operator who finds her taps "Found: notify family".','The family gets an SMS and WhatsApp: "Found, come to Help Desk 2, Railway Station". The case closes on all screens.'],
+  actors:[['u','Family (app)',C.pi],['g','API gateway'],['l','Lost & found'],['o','Object storage',C.pg],['w','Realtime gateway'],['h','Help desks',C.st],['n','Notifier']],
+  seq:[['u','g','POST /missing-reports'],['l','u','201 case, upload URL, token','r'],['u','o','PUT photo (signed)'],['l','w','missing.reported'],['w','h','broadcast to all desks','hot'],['h','g','POST /cases/{id}/found'],['l','n','missing.found'],['n','u','SMS + WhatsApp to family','hot'],['w','h','case closed everywhere','r']]},
+ {id:'band',name:'Wristband scan',goal:'A volunteer finds a child wearing a QR band, scans it and calls the family without seeing their number.',
+  steps:['Family gets a paper QR band at a help desk; the desk links it to the family phone.','Anyone who finds the child scans the band with a phone camera or the staff app.','The page shows the masked number (97XXX XXX44) and a Call family button.','Tapping Call starts a masked call: the platform rings both phones and connects them.','The scan is logged and shown on the nearest help desk screen.'],
+  actors:[['f','Finder',C.st],['g','API gateway'],['l','Lost & found'],['d','PostgreSQL',C.pg],['v','Masked calling'],['p','Family phone',C.pi]],
+  seq:[['f','g','GET /wristbands/KB-1042'],['l','d','lookup band, decrypt'],['l','f','masked number + Call','r'],['f','g','POST /wristbands/…/call'],['l','v','bridge(finder, family)','hot'],['v','p','ring family','hot'],['v','f','connect call','r']]},
+ {id:'sos',name:'SOS',goal:'A pilgrim presses SOS near Har Ki Pauri; the nearest medical post gets the location within 5 seconds and sends a team; no answer in 60 s escalates.',
+  steps:['Pilgrim taps the large SOS button; the phone gets a GPS fix (or the last known one).','The app sends the alert on a priority lane; if that fails in 5 s, the Android app offers an SMS fallback.','The server finds the nearest staffed medical post by walking time.','Medical Post 3 gets a WebSocket alert and a push with the distance and map.','Staff tap Acknowledge, then Send team; the pilgrim sees "Team on the way".','No acknowledgement in 60 s: the next post and the control room are alerted.'],
+  actors:[['u','Pilgrim app',C.pi],['g','API gateway'],['s','SOS module',C.al],['o','Geo'],['w','Realtime gateway'],['m','Medical post',C.st],['a','Control room']],
+  seq:[['u','g','POST /sos {lat, lng, acc}','alert'],['g','s','priority lane'],['s','o','nearest staffed post'],['o','s','med3, 120 m','r'],['s','w','sos.raised → post.med3','alert'],['w','m','alarm + map','alert'],['s','u','202 "location sent"','r'],['m','g','ack, dispatch team'],['s','u','push "team on the way"'],['s','a','if no ack in 60 s: escalate','alert']]},
+ {id:'ghat',name:'Ghat crowd and suggestion',goal:'Police mark Har Ki Pauri as High; pilgrims looking at ghats are told to go to Vishnu Ghat instead.',
+  steps:['A police volunteer at Har Ki Pauri opens the ghat screen and taps High.','The status module saves it and computes the best alternative ghat.','The next snapshot carries crowd = high and suggest = vishnu.','Pilgrims see a red High badge and a suggestion card with a walking route.','The zone police channel and admin map show the change live.'],
+  actors:[['p','Police app',C.st],['g','API gateway'],['f','Status module'],['o','Geo'],['b','Publisher'],['u','Pilgrim app',C.pi],['a','Admin panel']],
+  seq:[['p','g','POST /ghats/hkp/crowd {high}'],['g','f','scope = zone hkp'],['f','o','walk minutes to other ghats'],['f','f','score → vishnu'],['f','b','ghat.crowd.changed'],['b','u','snapshot: high, suggest vishnu','hot'],['f','a','WS live map update','r']]},
+ {id:'wa',name:'WhatsApp bot',goal:'A pilgrim without the app sends "Hi" and gets the nearest empty parking by replying "1".',
+  steps:['Pilgrim sends "Hi" to the Kumbh Suvidha WhatsApp number (shown on QR posters).','The bot replies with a numbered menu in Hindi: 1 Parking, 2 Toilet, 3 Ghat, 4 Help.','Pilgrim replies "1" and shares location (or names an area).','The bot answers from the same snapshot used by the app: nearest empty lot, distance and a map link.','Sessions expire after 30 minutes; "Hi" always restarts.'],
+  actors:[['u','Pilgrim (WA)',C.pi],['b','WhatsApp BSP'],['h','Bot service'],['r','Redis',C.pg],['s','Snapshot']],
+  seq:[['u','b','"Hi"'],['b','h','webhook (signed)'],['h','r','new session, lang hi'],['h','b','menu 1–4','r'],['u','b','"1" + location'],['h','s','nearest empty lot'],['h','b','"रोड़ी… 600 मी" + map link','r'],['b','u','reply','hot']]},
+ {id:'notice',name:'Emergency notice',goal:'The control room diverts pilgrims from Har Ki Pauri; every pilgrim phone in the zone gets the alert.',
+  steps:['Admin writes the notice (Hindi and English), picks the zone and severity Critical.','The notice is saved and added to the snapshot so every app shows it.','Critical notices also go out as push to app users and WhatsApp to opted-in users in the zone.','Staff phones in the zone get it on their realtime channel.','Delivery counts appear on the admin panel.'],
+  actors:[['a','Admin panel'],['g','API gateway'],['t','Notice module'],['b','Publisher'],['n','Notifier'],['u','Pilgrim phones',C.pi],['s','Zone staff',C.st]],
+  seq:[['a','g','POST /notices {critical, zone}'],['g','t','admin role ok'],['t','b','notice.published'],['b','u','in snapshot (all channels)','hot'],['t','n','fan-out job'],['n','u','push + WhatsApp','alert'],['t','s','WS zone.hkp','r'],['n','a','delivery counts','r']]}
+];
+const tabs=$('wtabs'),body=$('wbody');
+tabs.innerHTML=WF.map((w,i)=>`<button type="button" role="tab" id="t-${w.id}" aria-selected="${i===0}" data-w="${w.id}">${esc(w.name)}</button>`).join('');
+function show(id){const w=WF.find(x=>x.id===id)||WF[0];
+ tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.w===w.id));
+ body.innerHTML=`<div><h3 style="margin-top:4px">${esc(w.name)}</h3><p>${esc(w.goal)}</p><ol class="steps wsteps">${w.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol><figure><div class="dia">${seq(w.name+' sequence',w.actors,w.seq)}</div><figcaption>Sequence for ${esc(w.name.toLowerCase())}. Orange = path that reaches people; red = emergency path; dashed = response.</figcaption></figure></div>`;}
+tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.w);});
+tabs.addEventListener('keydown',e=>{if(!['ArrowRight','ArrowLeft'].includes(e.key))return;const bs=[...tabs.querySelectorAll('button')],i=bs.indexOf(document.activeElement);if(i<0)return;const n=bs[(i+(e.key==='ArrowRight'?1:bs.length-1))%bs.length];n.focus();show(n.dataset.w);});
+show('parking');
+
+/* ---------- state machines ---------- */
+const SM=[
+ ['Parking status (per vehicle type)',[['empty','s'],'tap',['filling'],'tap',['full'],'tap',['nopark','x']],'Any state can move to any other by a staff tap or admin override. A state not confirmed for 30 min is shown as stale (a flag, not a state).'],
+ ['Toilet complaint',[['new','s'],'auto-assign',['assigned'],'contractor starts',['in progress'],'resolve',['resolved','e'],'24 h',['closed']],'Duplicate reports join an open ticket. SLA breach at 30 min sets escalated = true and notifies the supervisor. A new report on a resolved toilet within 2 h reopens it.'],
+ ['Missing-person case',[['reported','s'],'broadcast',['searching'],'desk taps found',['found','e'],'message delivered',['family notified'],'family arrives',['closed']],'Cases not found in 24 h are flagged to police; cancelled by the family with their token goes straight to closed.'],
+ ['SOS alert',[['raised','x'],'routed',['awaiting ack'],'ack',['acknowledged'],'send team',['dispatched'],'team reports',['closed','e']],'No ack in 60 s → escalated (next post + control room), then 120 s → zone police. Desk can close as false alarm with a reason.'],
+ ['Notice',[['draft','s'],'publish',['live'],'valid_to passes',['expired']],'Critical notices trigger push and WhatsApp fan-out on publish. Admin can withdraw a live notice, which removes it from the next snapshot.']
+];
+$('sms').innerHTML=SM.map(([t,seqs,note])=>`<h3>${esc(t)}</h3><div class="sm">${seqs.map(x=>typeof x==='string'?`<span class="ar">${esc(x)}</span>`:`<span class="st ${x[1]||''}">${esc(x[0])}</span>`).join('')}</div><p class="smnote">${esc(note)}</p>`).join('');
+
+/* ---------- rollout and decisions ---------- */
+$('roll').innerHTML=[
+ '<b>Build (12–14 weeks):</b> core modules, PWA, staff app, admin panel, WhatsApp bot, master data import, QR printing pipeline.',
+ '<b>Pilot (2 weeks):</b> one zone around Har Ki Pauri with real staff on a normal day: 5 parking lots, 4 ghats, 30 toilets, 2 help desks, 1 medical post.',
+ '<b>Hardening:</b> load and chaos tests, security audit (CERT-In empanelled auditor), runbooks, staff training videos in Hindi.',
+ '<b>Mela launch:</b> full area, Android app published, posters and stickers installed, control room on-call.',
+ '<b>Major snan days:</b> code freeze 72 h before, extra capacity pre-scaled, live war room.',
+ '<b>Close-out:</b> reports, delete personal data on the retention schedule, lessons learned.'
+].map(s=>`<li>${s}</li>`).join('');
+$('dec').innerHTML=[
+ ['Android: native or wrapped PWA? iOS?','Wrapped PWA (Capacitor) for Android with offline pack; iOS uses the PWA in Safari for now.','Client + Evontro'],
+ ['Maps and routing provider; offline tiles','OpenStreetMap vector tiles + self-hosted OSRM; review MapmyIndia if the client prefers an Indian provider.','Client'],
+ ['WhatsApp Business API provider and number owner','Number owned by the Mela authority, through an empanelled BSP; templates in Hindi and English.','Client'],
+ ['How is "found" delivered to the family?','SMS (DLT template) plus WhatsApp; in-app status for app users.','Evontro'],
+ ['Should staff updates expire?','Yes: stale after 30 min, shown greyed with time; nudge staff at 25 min.','Client'],
+ ['Nearest ghat suggestion logic','Walking time plus crowd penalty (see algorithms).','Police'],
+ ['Staff and admin authentication','Phone OTP + device binding; admin adds a second factor; shifts assigned in admin.','Client IT'],
+ ['Wristband issue flow','Issued at help desks and entry points; desk app links band to phone in under 30 s.','Client'],
+ ['Government integrations (control room, 112)','Phase 2: forward SOS and incidents to the police control room through an API.','Police'],
+ ['Retention of photos and phone numbers','Delete 30 days after case close; aggregate statistics kept.','Client legal'],
+ ['Master data source and counts','Import from the Mela authority\'s facility lists; admin tool to edit and print QR.','Client'],
+ ['More languages','Architecture supports any number; add Punjabi, Gujarati, Bengali, Marathi after launch.','Client']
+].map(([q,r,o])=>`<tr><td>${esc(q)}</td><td>${esc(r)}</td><td>${esc(o)}</td></tr>`).join('');
+
+/* ---------- copy buttons ---------- */
+document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>{const t=$(b.dataset.copy).textContent;navigator.clipboard?.writeText(t).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500)}).catch(()=>{b.textContent='Select & copy'});}));
+}
+</script>
+</body>
+</html>
